@@ -6912,6 +6912,7 @@ function htPlay(){const X=HTX(),P=act(),g=htG(),r=htCur(),sc=P.map(htTot),lo=Mat
   if(V){const L=g.phase==='play'&&g.turn===V.id?htLegal(g,V.id):[],picking=g.phase==='pass'&&!g.sel[V.id],got=g.got[V.id]||[];
     HTSEL=HTSEL.filter(c=>hand.includes(c));
     const myT=g.phase==='play'&&g.turn===V.id,why=cgDisWhy(g,myT,myT?htWhy(g,V.id):'');
+    out+=bHtHelp(g,V,dirTo);
     out+=`<div class="hthand" style="--n:${hand.length}" aria-label="Your cards">${hand.map(c=>htCardEl(c,{btn:true,why,sel:HTSEL.includes(c),dis:picking?false:!L.includes(c),cls:[picking?'':L.includes(c)?'ok':'no',got.includes(c)&&g.n===0?'new':''].join(' ').trim()})).join('')}</div>`;
     if(picking)out+=`<div class="actions"><div class="in"><button class="btn primary" data-a="htpass" ${HTSEL.length===3?'':'disabled'}>${HTSEL.length===3?`Pass these 3 to ${esc(dirTo)}`:`Pick ${3-HTSEL.length} more`}</button></div></div>`;
     else if(g.phase==='pass'&&g.sel[V.id])out+=cgBackRow('htunpass','Change your 3 cards until everyone has passed.');
@@ -6920,6 +6921,50 @@ function htPlay(){const X=HTX(),P=act(),g=htG(),r=htCur(),sc=P.map(htTot),lo=Mat
     if(got.length&&g.n===0&&g.phase==='play')out+=`<p class="hint" style="text-align:center">Gold edges: the cards you were passed.</p>`}
   else if(!S.lk&&htHumans().length>1)out+=`<p class="hint" style="text-align:center">Cards are hidden until the right person has the phone.</p>`;
   return out+htModal()}
+/* ---- step-by-step help bubbles: trick games, dominoes, Quacks, Yahtzee dice (Dec 14) ---- */
+const BSUN={S:'spade',H:'heart',D:'diamond',C:'club'};
+const bFollow=(s,extra)=>`Play a ${BSUN[s]} if you have one. No ${BSUN[s]}s? Play any card${extra||''}.`;
+function bTrickHelp(V,rule,title){return helpBox(V,[rule+' Cards you can’t play are greyed out.',cardDrag()?'Drag the card onto the table to play it':'Tap the card to lift it, then tap it again to play it'],!cardDrag()&&curSel()?1:0,title)}
+function bHtHelp(g,V,dirTo){if(!V||!helpOn(V))return '';
+  if(g.phase==='pass'&&!g.sel[V.id])return helpBox(V,['Tap 3 cards in your hand to pick them (tap one again to put it back)',`Tap <b>Pass these 3</b> to send them to ${esc(dirTo)}`],HTSEL.length===3?1:0,`Pass 3 cards ${g.dir==='across'?'across':'to the '+g.dir}.`);
+  if(g.phase==='play'&&g.turn===V.id)return bTrickHelp(V,g.t.length?bFollow(g.t[0].c[1]):g.n===0&&g.lead?`Lead the ${htName(g.lead)}.`:g.broken?'Lead any card.':'Lead any card but a heart if you can (hearts aren’t broken yet).');
+  return ''}
+function bSdHelp(g,V,X){if(!V||!helpOn(V))return '';
+  if(g.phase==='bid'&&g.bidTurn===V.id)return helpBox(V,['Count how many tricks you think you’ll take',`Tap that number${X.nil?', or tap <b>Nil</b> to try to take none':''}`],0,'Your bid.');
+  if(g.phase==='play'&&g.turn===V.id){const nil=g.bids[V.id]==='nil'||g.bids[V.id]==='blind';
+    return bTrickHelp(V,g.t.length?bFollow(g.t[0].c[1],'; spades beat the other suits'):g.n===0&&g.lead?`Lead the ${htName(g.lead)}.`:g.broken?'Lead any card.':'Lead any card but a spade if you can (spades aren’t broken yet).',nil?'You bid nil: try not to win any tricks.':'')}
+  return ''}
+function bSdBlindHelp(g,V,X){if(!V||!helpOn(V))return '';return g.bidTurn===V.id?helpBox(V,[`Decide: tap <b>Bid blind nil</b> without looking (±${X.blindV}), or tap <b>Look at my cards</b>`,'Then tap how many tricks you think you’ll take'],0,'Your bid.'):helpBox(V,['Tap <b>Look at my cards</b> (or wait: you can bid blind nil when it’s your turn to bid)'],0)}
+function bOhHelp(g,V,X){if(!V||!helpOn(V))return '';const tr=g.tr==='N'?'No trump this round. ':BSUN[g.tr]?`Trump this round: ${BSUN[g.tr]}s. `:'';
+  if(g.phase==='bid'&&g.bids[V.id]===undefined&&(!X.hook||g.bidTurn===V.id)){const ban=ohBanned(g,V.id);
+    return helpBox(V,[`${tr}Count the tricks you think you’ll win, exactly`,`Tap that number${ban!==null?` (as dealer you can’t bid ${ban}: the bids can’t add up to the number of cards)`:''}`],0,'Your bid.')}
+  if(g.phase==='play'&&g.turn===V.id)return bTrickHelp(V,g.t.length?bFollow(g.t[0].c[1],BSUN[g.tr]?`; ${BSUN[g.tr]}s are trump and beat the other suits`:''):'Lead any card.',`You bid ${g.bids[V.id]} and have won ${g.won[V.id]||0}.`);
+  return ''}
+function bRkHelp(g,V){if(!V||!helpOn(V))return '';
+  if(g.phase==='bid'&&g.bidTurn===V.id)return helpBox(V,[`Tap a bid of at least ${rkMinBid(g)}: the points your team thinks it will take. Or tap <b>Pass</b>`],0,'Your bid.');
+  if(g.phase==='nest'&&g.bidder===V.id)return helpBox(V,['Tap 5 cards to lay aside (tap one again to put it back)','Tap a color to name trump','Tap <b>Lay aside 5</b>'],RKSEL.length!==5?0:!RKTR?1:2,'You won the bid: the nest is in your hand.');
+  if(g.phase==='play'&&g.turn===V.id){const led=g.t.length?(g.t[0].c==='X'||rkSuitOf(g.t[0].c,g.trump)===g.trump?'trump':RKCOL[g.t[0].c[0]][0].toLowerCase()):'';
+    return bTrickHelp(V,g.t.length?`Play a ${led} card if you have one. If you don’t, play any card.${RKX().rookAny?' The Rook can be played any time.':''}`:'Lead any card.')}
+  return ''}
+function bMtHelp(g,V,mine,moves,selT,needK,needE){if(!V||!mine||g.phase!=='play'||!helpOn(V))return '';const dg=(t)=>['Pick a domino that fits (it glows): drag it, or tap it',`Drop it on a glowing ${t} (or tap the ${t})`];
+  if(g.bt)return helpBox(V,['Drag dominoes from your hand onto your own train, as many as fit','Tap <b>Done building</b>'],0,'Build your train.');
+  const stuck=()=>!g.yard.length&&!g.drew?helpBox(V,['Nothing fits and the boneyard is empty: tap <b>Pass</b>'],0):helpBox(V,['Nothing fits: tap <b>Draw from the boneyard</b>','If the new domino fits, play it. If not, tap <b>Pass</b> (a marker goes on your train)'],g.drew?1:0);
+  if(g.bonus)return moves.length?helpBox(V,dg('train'),selT?1:0,'You played a double: play again.'):stuck();
+  if(needK)return moves.length?helpBox(V,dg('train'),selT?1:0,`First cover the ${needE}|${needE} on ${needK===V.id?'your train':esc(mtTrNm(g,needK))}.`):stuck();
+  return moves.length?helpBox(V,dg('train'),selT?1:0):stuck()}
+function bCfHelp(g,V,mine,moves,selT,pend,pv){if(!V||!mine||g.phase!=='play'||!helpOn(V))return '';const dg=['Pick a domino that fits (it glows): drag it, or tap it','Drop it on a glowing spot (or tap the spot)'];
+  const stuck=()=>!g.yard.length&&!g.drew?helpBox(V,['Nothing fits and the boneyard is empty: tap <b>Pass</b>'],0):helpBox(V,['Nothing fits: tap <b>Draw from the boneyard</b>','If the new domino fits, play it. If not, tap <b>Pass</b>'],g.drew?1:0);
+  if(!moves.length)return stuck();
+  return helpBox(V,dg,selT?1:0,pend>=0?`${g.bonus?'You played a double. ':''}Play on the ${pv}|${pv} until it has ${g.nodes[pend].need}.`:'')}
+function bQpBrewHelp(g,V,me){if(!V||!me||me.stop||me.ask||(me.d6||[]).length||me.sf===false||!qpAllReady(g)||!helpOn(V))return '';
+  return helpBox(V,['Tap <b>Draw</b> to pull a chip from your bag into your pot',`Tap <b>✋ Stop</b> whenever you like. If your white chips add up to more than ${me.lim} (you have ${me.ws}), your pot explodes`],0)}
+function bQpEvalHelp(g,V,me,R,canBuy,r){if(!V||!me||me.done||!helpOn(V))return '';const st=[];
+  if(me.ex&&!qkWid(V,r,'full'))st.push('Your pot exploded: pick points or coins to shop with');
+  if(canBuy)st.push('Tap chips in the Shop to buy them (tap one again to put it back)');
+  if(r<qkLR())st.push('Spend rubies if you like: move your droplet or refill the flask');
+  st.push('Tap <b>Done ›</b>');
+  return helpBox(V,st,canBuy&&me.buy.length?st.length-(r<qkLR()?2:1):0,'Score and shop.')}
+function bYzHelp(q,R){if(!q||!helpOn(q))return '';return helpBox(q,['Tap <b>Roll the dice</b>','Tap dice to hold the ones you want to keep, then tap <b>Roll again</b> (3 rolls in all). You can stop early','Tap a box in the score sheet to score your dice'],R.n===0?0:R.n<3?1:2)}
 function htTakenLab(g,pid){const cs=g.tk[pid]||[],h=cs.filter(c=>c[1]==='H').length;return `${h?`♥︎${h}`:''}${cs.includes('QS')?' ♠︎Q':''}`||'·'}
 function htModal(){const a=htNeedHandoff();if(!a)return '';return `<div class="sheet-bg yzpassbg"><div class="sheet yzpass" role="dialog" aria-modal="true" aria-labelledby="htp-h" style="${pc(a.color)}">
   <svg class="yzpm" viewBox="0 0 40 40" aria-hidden="true"><path d="${MGSHAPE_M}"/></svg><span class="rlab">Pass the phone to</span><h2 id="htp-h">${esc(nm(a))}</h2>
@@ -7168,8 +7213,9 @@ function sdPlay(){const X=SDX(),P=act(),g=sdG(),r=sdCur(),runs=P.map(p=>sdRun(p)
   if(team&&g.phase==='play')out+=`<p class="hint" style="text-align:center;margin:4px 0 0">${[[P[0],P[2]],[P[1],P[3]]].map(([a,b])=>`${esc(nm(a))} & ${esc(nm(b))}: ${sdTeamWon(g,a.id)} of ${sdTeamBid(g,a.id)}`).join(' · ')}</p>`;
   if(g.phase==='done'){const rows=(team?[P[0],P[1]]:P).map(q=>{const v=sdHand(q,r),c=sdCalc(q,r);return `<div class="srow" style="${pc(q.color)}"><span class="rlab"><i class="dot"></i> <b>${esc(team?nm(q)+' & '+nm(sdPartner(q.id)):nm(q))}</b><br><small>${esc((c&&c.parts.join(' · '))||'')}${c&&c.bags?` · ${c.bags} bag${c.bags===1?'':'s'}`:''}</small></span><span class="num"><b>${v>0?'+':''}${v}</b> · ${sdTot(q)}</span></div>`}).join('');
     const over=sdOverNow();out+=`<div class="panel htsum">${rows}</div><div class="actions"><div class="in">${over?(sdRes()?`<button class="btn primary" data-a="finish">Finish &amp; reveal scores</button>`:`<span class="rlab">Game over! Waiting for the host to reveal…</span>`):sdRes()?`<button class="btn sm" data-a="finish">End game</button><button class="btn primary" data-a="sddeal">Deal hand ${r+2} ›</button>`:`<span class="rlab">Waiting for the host to deal…</span>`}</div></div>`;return out+sdModal()}
-  if(V){if(hidden){out+=`<div class="panel" style="padding:14px;display:grid;gap:8px;text-align:center"><b>Your cards are face down.</b><span class="rlab">Blind nil is only allowed before you look. ${g.bidTurn===V.id?'':'You can decide when it’s your turn to bid.'}</span><button class="btn primary" data-a="sdlook">Look at my cards</button>${g.bidTurn===V.id?`<button class="btn warn" data-a="sdbid" data-k="blind">Bid blind nil (±${X.blindV})</button>`:''}</div>`;return out+sdModal()}
+  if(V){if(hidden){out+=bSdBlindHelp(g,V,X);out+=`<div class="panel" style="padding:14px;display:grid;gap:8px;text-align:center"><b>Your cards are face down.</b><span class="rlab">Blind nil is only allowed before you look. ${g.bidTurn===V.id?'':'You can decide when it’s your turn to bid.'}</span><button class="btn primary" data-a="sdlook">Look at my cards</button>${g.bidTurn===V.id?`<button class="btn warn" data-a="sdbid" data-k="blind">Bid blind nil (±${X.blindV})</button>`:''}</div>`;return out+sdModal()}
     const L=g.phase==='play'&&g.turn===V.id?sdLegal(g,V.id):[],myT=!!L.length,why=cgDisWhy(g,myT,myT?sdWhy(g,V.id):'');
+    out+=bSdHelp(g,V,X);
     out+=`<div class="hthand" style="--n:${hand.length}" aria-label="Your cards">${hand.map(c=>htCardEl(c,{btn:true,why,sel:SDSEL===c,dis:!L.includes(c),cls:g.phase==='play'?(L.includes(c)?'ok':'no'):''})).join('').replace(/data-a="htcard"/g,'data-a="sdcard"')}</div>`;
     if(g.phase==='bid'&&g.bidTurn===V.id){const q=sdPartner(V.id),pb=q?g.bids[q.id]:undefined,max=hand.length-(typeof pb==='number'?pb:0);
       out+=`<div class="panel sdbids">${q?`<p class="rlab" style="margin:0 0 6px">${pb===undefined?`${esc(nm(q))} hasn’t bid yet.`:`${esc(nm(q))} bid <b>${sdBidLab(pb)}</b>.`}</p>`:''}<div class="sdbidgrid">${Array.from({length:hand.length},(_,i)=>i+1).map(v=>`<button class="btn" data-a="sdbid" data-k="${v}" ${q&&v>max?`disabled title="You and ${esc(nm(q))} can bid ${max} at most"`:''}>${v}</button>`).join('')}</div>${q&&max<hand.length?cgWhyLine(`Greyed out: you and ${nm(q)} can bid ${max} at most`):''}
@@ -9648,8 +9694,9 @@ function bgPlayUI(){const g=bgG(),P=act();
   const V=bgViewer();
   out+=`<div class="tabs hftabs nxtabs" role="list">${P.map(q=>`<div class="tab" role="listitem" style="${pc(q.color)}" data-lp="ph:${q.id}"><div class="tn">${botHead(q)}${esc(nm(q))}</div><div class="ts num">${bgTot(q)}</div><div class="tr">${g.phase==='play'?(g.sub[q.id]&&!q.bot?'✓ done':q.bot?'🤖 hunting':g.seq&&g.cur===q.id?'⏳ now':'…'):g.phase==='review'?`+${bgRoundPts(g,q.id)} this round`:''}</div></div>`).join('')}</div>`;
   out+=`<div class="hfmin htstat"><span><b>${g.phase==='ready'?'Ready':g.phase==='play'?'Find words':g.phase==='review'?'Check the words':'Game over'}</b></span><span>${esc(g.msg||'')}</span></div>`;
+  if(g.phase!=='play')out+=bgHelp(g,V);
   if(g.phase==='ready')out+=bgReadyUI(g,V);
-  else if(g.phase==='play')out+=bgPlayBox(g,V);
+  else if(g.phase==='play')out+=bgPlayBox(g,V)+bgHelp(g,V);
   else if(g.phase==='review')out+=bgReviewUI(g,V);
   else out+=bgDoneUI(g);
   return out}
@@ -9871,8 +9918,9 @@ function sgPlayUI(){const g=sgG(),P=act();
   const V=sgViewer();
   out+=`<div class="tabs hftabs nxtabs" role="list">${P.map(q=>`<div class="tab" role="listitem" style="${pc(q.color)}" data-lp="ph:${q.id}"><div class="tn">${botHead(q)}${esc(nm(q))}</div><div class="ts num">${sgTot(q)}</div><div class="tr">${g.phase==='play'?(q.bot?'sits out':g.sub[q.id]?'✓ done':g.seq&&g.cur===q.id?'⏳ now':'…'):g.phase==='review'?`+${sgRoundPts(g,q.id)} this round`:''}</div></div>`).join('')}</div>`;
   out+=`<div class="hfmin htstat"><span><b>${g.phase==='ready'?'Ready':g.phase==='play'?`Letter ${g.L}`:g.phase==='review'?'Check the answers':'Game over'}</b></span><span>${esc(g.msg||'')}</span></div>`;
+  if(g.phase!=='play')out+=sgHelp(g,V);
   if(g.phase==='ready'){const last=g.done[g.done.length-1];out+=`<div class="panel bgready">${sgPic('roll')}<p class="rlab">${g.r===0?`${SGLISTS[0].length} categories · ${sgDur(g)} · ${g.rounds} round${g.rounds===1?'':'s'}. Give an answer for each category that starts with the letter. Matching answers cancel, so be original!`:`Round ${g.r} is scored. On to round ${g.r+1} with a new list.`}</p>${S.lk&&!S.demo&&!V?'':`<button class="btn primary wide" data-a="sgproll">🎲 Roll the letter</button>`}</div>${last?`<p class="hint">Last round: letter ${last.L}.</p>`:''}`}
-  else if(g.phase==='play')out+=sgPlayBox(g,V);
+  else if(g.phase==='play')out+=sgPlayBox(g,V)+sgHelp(g,V);
   else if(g.phase==='review')out+=sgReviewUI(g,V);
   else{const R=act().slice().sort((a,b)=>sgTot(b)-sgTot(a));out+=`<div class="bgwin">${sgPic('win')}<b>${esc(nm(R[0]))}</b></div><div class="panel htsum">${R.map(q=>`<div class="srow" style="${pc(q.color)}"><span class="rlab"><i class="dot"></i> <b>${esc(nm(q))}</b><br><small>${(sgP(q).r||[]).map((v,i)=>`R${i+1} ${v??0}`).join(' · ')}</small></span><span class="num"><b>${sgTot(q)}</b></span></div>`).join('')}</div><div class="actions"><div class="in">${sgRes()?`<button class="btn primary" data-a="finish">Finish &amp; reveal scores</button>`:`<span class="rlab">Waiting for the host…</span>`}</div></div>`}
   return out}
@@ -10081,6 +10129,7 @@ function wtPlayUI(){const g=wtG(),P=act();
   const V=wtViewer(),a=wtActor(g),ap=P.find(p=>p.id===a);
   out+=`<div class="tabs hftabs nxtabs" role="list">${P.map(q=>`<div class="tab" role="listitem" style="${pc(q.color)}" data-lp="ph:${q.id}" aria-pressed="${g.turn===q.id&&g.phase!=='done'}"><div class="tn">${botHead(q)}${esc(nm(q))}</div><div class="ts num">${g.sc[q.id]||0}</div><div class="tr">${(g.rack[q.id]||[]).length} tiles</div></div>`).join('')}</div>`;
   const lm=g.last;out+=`<div class="hfmin htstat"><span>${g.phase==='done'?'<b>Game over.</b>':ap?`${botHead(ap)}<b>${esc(nm(ap))}</b> ${V&&V.id===ap.id?'· your move':ap.bot?'is thinking…':g.phase==='vote'?'· voting':'· their move'}`:''}</span><span>${lm?esc(nmid(lm.p))+': '+(lm.pass?'passed':lm.swap?`swapped ${lm.swap}`:lm.words.map(w=>w[0].toUpperCase()).join(', ')+` +${lm.pts}`):esc(g.msg||'')} · 👜 ${g.bag.length}</span></div>`;
+  out+=wordHelp(g,V,wtVoters,WTPEND,wtScore,WTSWAP,g.tno===0);
   out+=zmBox('wt',wtBoardEl(g,V),'wtzm');
   if(V&&g.rack[V.id]&&g.phase!=='done'&&!(g.phase==='play'&&g.turn===V.id))out+=wtRackEl(g,V);
   if(!LPTIP)out+=wtDock(g,V);
@@ -10295,6 +10344,7 @@ function uwPlayUI(){const g=uwG(),P=act();
   const V=uwViewer(),a=uwActor(g),ap=P.find(p=>p.id===a);
   out+=`<div class="tabs hftabs nxtabs" role="list">${P.map(q=>`<div class="tab" role="listitem" style="${pc(q.color)}" data-lp="ph:${q.id}" aria-pressed="${g.turn===q.id&&g.phase!=='done'}"><div class="tn">${botHead(q)}${esc(nm(q))}</div><div class="ts num">${g.sc[q.id]||0}</div><div class="tr">${(g.rack[q.id]||[]).length} tiles</div></div>`).join('')}</div>`;
   const lm=g.last;out+=`<div class="hfmin htstat"><span>${g.phase==='done'?'<b>Game over.</b>':ap?`${botHead(ap)}<b>${esc(nm(ap))}</b> ${V&&V.id===ap.id?'· your move':ap.bot?'is thinking…':g.phase==='vote'?'· voting':'· their move'}`:''}</span><span>${lm?esc(nmid(lm.p))+': '+(lm.pass?'passed':lm.swap?'exchanged a tile':lm.words.map(w=>w[0].toUpperCase()).join(', ')+` +${lm.pts}`):esc(g.msg||'')} · 👜 ${g.bag.length}</span></div>`;
+  out+=wordHelp(g,V,uwVoters,UWPEND,uwScore,UWSWAP,!g.bd.some(x=>x));
   out+=zmBox('uw',uwBoardEl(g,V),'uwzm');
   if(V&&g.rack[V.id]&&g.phase!=='done'&&!(g.phase==='play'&&g.turn===V.id))out+=uwRackEl(g,V);
   if(!LPTIP)out+=uwDock(g,V);
@@ -14323,12 +14373,67 @@ function wpRecapSheet(g,L){const n=8,more=L.length-n,R=L.slice(-n),who=t=>g.ps.f
   return `<div class="sheet-bg glres"><div class="sheet wprc" role="dialog" aria-modal="true" aria-labelledby="wprc-h"><div class="tqannic" aria-hidden="true">🐦</div><h2 id="wprc-h">While you waited</h2>
     ${more>0?`<p class="rlab">…and ${more} earlier move${more>1?'s':''}</p>`:''}<ol class="wprcl">${R.map(e=>{const q=act().find(x=>x.id===who(e.t));return `<li style="${q?pc(q.color):''}"><span class="wprci" aria-hidden="true">${e.ic||'•'}</span><span>${esc(e.t)}</span></li>`}).join('')}</ol>
     <button class="btn primary wide" data-a="wprcok">Your turn</button></div></div>`}
+/* ---- step-by-step help bubbles: board and word games (Dec 14) ---- */
+function wpHelp(g,V,hide){if(!V||hide||!helpOn(V)||g.phase==='done')return '';
+  if(g.phase==='setup'){if(!g.offer[V.id])return '';const W=WPSET&&WPSET.g===g.id+V.id?WPSET:{b:[],f:[],bo:null},n=W.b.length+W.f.length;
+    return helpBox(V,['Tap the birds you want to keep (up to 5)','Tap food for the rest, so birds + food make 5','Tap 1 of the 2 bonus cards','Tap <b>Keep these</b>'],n<5?(W.b.length?1:0):!W.bo?2:3,'Choose your starting hand')}
+  const A=g.ask;if(A&&A.pid!==V.id||!A&&g.turn!==V.id)return '';
+  return helpBox(V,['Pick an action in the box at the bottom: 🐦 Play a bird, 🌰 Gain food, 🥚 Lay eggs or Draw cards','Do what the box asks: tap dice, birds or cards','Say Yes or No to any bird powers that go off. Then the next player goes.'],!A?0:A.t==='yes'?2:1)}
+function wzHelp(g,V,hide){if(!V||hide||!helpOn(V)||g.phase==='done')return '';const A=g.ask;
+  if(A&&A.pid===V.id){if(A.kind==='keep')return helpBox(V,['Pick what to keep in the box at the bottom','Tap the button there to confirm'],0,'Choose your starting cards');
+    return helpBox(V,WZHELP,2)}
+  if(A||g.turn!==V.id||(g.q||[]).length||(g.P[V.id]||{}).passed)return '';
+  return helpBox(V,WZHELP,WZSEL?1:0)}
+const WZHELP=['Pick an action in the box at the bottom: ⛏️ Excavate (tap a cave card), entice a dragon (tap it in your hand), Explore (tap a cave), or ✋ Pass','Choose where it goes and how to pay, then tap the button','Do any extra steps the box asks for. Then the next player goes.'];
+function dwHelp(g,V,hide){if(!V||hide||!helpOn(V)||g.phase==='done')return '';const VO=g.vote;
+  if(g.phase!=='play'){const A=g.ask;return A&&A.pid===V.id?helpBox(V,[esc(A.msg||'Make your choice')+' in the box at the bottom'],0,'Getting ready'):''}
+  if(VO&&(VO.need||[]).includes(V.id)&&!(VO.got&&V.id in VO.got))return helpBox(V,['Vote 👍 Yes or 👎 No in the box at the bottom. Votes stay secret until everyone has voted.'],0,'Time to vote');
+  if(VO)return '';const A=g.ask;if(A&&A.pid===V.id)return helpBox(V,['Pick an answer in the box at the bottom'],0);
+  if(A||g.turn!==V.id||(g.q||[]).length)return '';
+  return helpBox(V,['Tap one of your survivors, an action die or a card','Pick what to do from the buttons that show up: search, attack, barricade, move, play a card…','Keep going until you’re done, then tap <b>✋ End turn</b>'],DWSEL?1:0)}
+function cnHelp(g,V,R){if(!V||!R||!R.t||!helpOn(V)||cnBig())return '';
+  if(g.phase==='teams')return helpBox(V,['Check the teams and the 🕵️ spymasters; change them if you like','Tap <b>Start</b> when everyone’s happy'],0);
+  if(g.phase==='clue'){if(R.spy&&g.turn===R.t)return helpBox(V,['Type a one-word clue below, tap how many words it’s for, then tap <b>Give clue</b>'],0);return ''}
+  if(g.phase==='guess'&&g.turn===R.t){if(R.spy)return helpBox(V,['Your team is guessing. Watch, and no hints! You can’t chat while they guess.'],0);
+    return helpBox(V,['Talk it over in the team chat at the bottom','Tap a word on the board to vote for it; when your team agrees, it’s revealed','Keep guessing, or tap <b>🛑 Stop guessing</b>'],0)}
+  return ''}
+function tsHelp(g,V,big){if(big||!V||!helpOn(V)||!g.ps.includes(V.id))return '';
+  if(g.phase==='pick'){if(g.books[V.id].word)return '';return helpBox(V,['The die says which word on your card is yours','Tap it (or type one if it’s blank) to make it your secret word'],0,'Pick your secret word')}
+  if(g.phase==='play'&&!tsAsync(g)){if(g.sub[V.id])return '';const pr=tsPrompt(g,V.id);if(!pr)return '';
+    return pr.kind==='draw'?helpBox(V,['Read the word','Sketch it on the pad (no letters or numbers)','Tap <b>Done</b>'],1,'Sketch it'):helpBox(V,['Look at the sketch','Type what you think it is (never leave it blank)','Send it'],1,'Guess the sketch')}
+  if(g.phase==='reveal'&&V.id===g.ps[g.rv.i]){const B=g.books[V.id],last=B.pages.length-1;return helpBox(V,['Tap <b>Next page ▶</b> to show each page of your book','On the last page, mark favourites and whether the last guess matches','Tap <b>Done with my book</b>'],g.rv.p<last?0:1,'It’s your book')}
+  return ''}
+function bdHelp(g,V,big){if(big||!V||!helpOn(V)||!g.ps.includes(V.id))return '';const D=bdDasher(g),isD=V.id===D,writes=bdWriters(g).includes(V.id);
+  if(g.phase==='read')return isD?helpBox(V,['Pick one of the 3 questions to read','Tap <b>Read this one</b>'],0):'';
+  const steps=isD?['Pick a category',writes?'Type your bluff too (you’re in a small group)':'Wait while everyone writes a bluff','Read the bluffs; tap any that are basically correct','Tap <b>Show the answers ▶</b>','Everyone else votes']:['The Dasher picks a category','Type a made-up answer that sounds real, and send it','The Dasher reads the bluffs','Vote for the one you think is real'];
+  if(isD){const at={cat:0,write:1,review:2}[g.phase];if(at==null||at===1&&(!writes||g.bl[V.id]))return '';return helpBox(V,steps,at,'You’re the Dasher')}
+  if(g.phase==='write'&&writes&&!g.bl[V.id])return helpBox(V,steps,1);
+  if(g.phase==='vote'&&bdVoters(g).includes(V.id)&&g.votes[V.id]==null)return helpBox(V,steps,3);
+  return ''}
+function rcHelp(g,pids){if(!pids.length||pids.every(p=>g.plan.ready[p]))return '';const V=act().find(p=>p.id===pids[0]);if(!V||!helpOn(V))return '';
+  const un=pids.flatMap(p=>rcUnplaced(g,p).filter(k=>!rcStuckPawn(g,k)));
+  return helpBox(V,['Tap one of your pawns','Tap a job for it: a threat, hunt, build, gather, explore or camp (or tap a tile on the 🏝️ Island tab)','When every pawn has a job, tap <b>✅ Ready</b>'],!un.length?2:RCSEL?1:0,'Plan your actions')}
+function bgHelp(g,V){if(!V||!helpOn(V))return '';
+  if(g.phase==='ready')return helpBox(V,['Tap <b>🎲 Shake the cubes</b> to start the round'],0);
+  if(g.phase==='play'&&!g.sub[V.id])return helpBox(V,['Find a word: drag across touching cubes, or tap them one by one','Tap <b>Add</b> to keep it, then find more','When time runs out (or you tap <b>I’m done</b>), your list is sent'],bgPathWord(g)?1:0);
+  if(g.phase==='review')return helpBox(V,['Look over everyone’s words','Doubt one? Tap it to challenge; everyone votes Keep or Reject','Tap the button at the bottom to score the round'],0);
+  return ''}
+function sgHelp(g,V){if(!V||!helpOn(V))return '';
+  if(g.phase==='ready')return helpBox(V,['Tap <b>🎲 Roll the letter</b> to start the round'],0);
+  if(g.phase==='play'&&!g.sub[V.id])return helpBox(V,[`Type an answer for each category, starting with <b>${esc(g.L)}</b>`,'When time runs out (or you tap <b>I’m done</b>), your answers are sent'],0);
+  if(g.phase==='review')return helpBox(V,['Look over everyone’s answers','Doubt one? Tap it to challenge; everyone votes Keep or Reject','Tap the button at the bottom to score the round'],0);
+  return ''}
+function wordHelp(g,V,voters,pend,score,swap,first){if(!V||!helpOn(V)||g.phase==='done')return '';
+  if(g.phase==='vote')return voters(g).includes(V.id)&&g.vote.v[V.id]==null?helpBox(V,['Vote ✔ Allow or ✖ Don’t allow in the box at the bottom'],0,'Allow this word?'):'';
+  if(g.turn!==V.id||swap)return '';const pl=pend.map(t=>({...t})),S0=pl.length?score(g,pl):null,ok=S0&&!S0.err&&!S0.bad.length;
+  return helpBox(V,[`Tap a tile in your rack, then a square on the board${first?' (the first word covers a ★)':''}. Repeat for each letter.`,'When your word and points show at the bottom, tap <b>Play</b> (or ⏭ Pass, or swap tiles)'],ok?1:0)}
 function wpPlayUI(){const g=wpG(),P=act();
   let out=`<div class="bar"><button class="back" data-a="go" data-s="players" aria-label="Back to players">‹</button><h1 aria-label="Wingspan">${g&&g.phase==='done'?'🏁':'🐦'}</h1><button class="btn sm undo rulesbtn" data-a="rules" aria-label="Quick guide">Rules</button></div>`;
   if(!g||wpStale(g))return out+`<div class="panel" style="padding:16px">${waitLoader(wpRes()?'Filling the bird feeder…':'Waiting for the host phone…')}</div>`;
   const V=wpViewer(),hide=!!wpNeedHandoff(),ap=P.find(p=>p.id===wpActor(g));const look=P.find(p=>p.id===WPLOOK)?WPLOOK:V?V.id:g.turn;
   out+=`<div class="tabs hftabs nxtabs" role="list">${P.map(q=>`<button class="tab" role="listitem" data-a="wplook" data-k="${q.id}" style="${pc(q.color)}" aria-pressed="${look===q.id}"><div class="tn">${botHead(q)}${esc(nm(q))}${g.turn===q.id&&g.phase==='play'?' ▶':''}</div><div class="ts num">${g.phase==='done'?g.fin[q.id].tot:wpSlots(g,q.id).length+'🐦'}</div><div class="tr"><span class="ccgd" title="Actions left this round">🧊${g.cubes[q.id]}</span><span class="ccgd" title="Food">🌰${wpFoodN(g,q.id)}</span><span class="ccgd" title="Bird cards in hand">🃏${g.hand[q.id].length}</span></div></button>`).join('')}</div>`;
   const L=g.last;out+=`<div class="hfmin htstat ccstat"><img class="ccpic" src="art/wingspan-icon.png" alt="" width="66" height="66" onerror="this.remove()"><div><span>${g.phase==='done'?'<b>Game over.</b>':g.phase==='setup'?'<b>Choose your starting hand</b>':ap?`${botHead(ap)}<b>${esc(nm(ap))}</b> · ${g.ask&&g.ask.pid!==g.turn?'answering a power':g.ask?wpAskWord(g.ask):'choosing an action'}`:''}</span><span class="rlab">Round ${g.rnd+1} of 4</span><small>${L&&L.t==='play'&&L.b!=null?`${esc(nmid(L.p))} played ${esc(wpB(L.b).n)}`:L&&L.t==='play'?`${esc(nmid(L.p))} is playing a bird`:L?`${esc(nmid(L.p))}: ${L.t==='food'?'gained food':L.t==='eggs'?'laid eggs':L.t==='cards'?'drew cards':''}`:''}</small></div></div>`;
+  out+=wpHelp(g,V,hide);
   out+=wpGoalsHtml(g);
   out+=`<div class="sec"><div class="sec-h"><h3>Bird feeder and tray</h3></div>${wpFeeder(g,hide?null:V)}${wpTray(g,hide?null:V)}</div>`;
   if(g.phase!=='setup')out+=`<div class="sec"><div class="sec-h"><h3>${look===(V&&V.id)?'Your birds':esc(nmid(look))+'’s birds'}</h3></div>${wpMat(g,look,hide?null:V)}${look!==(V&&V.id)?`<div class="rlab">Food ${wpFoodRow(g,look)}</div>`:''}</div>`;
@@ -14977,6 +15082,7 @@ function wzPlayUI(){const g=wzG(),P=act();
   out+=`<div class="tabs hftabs nxtabs" role="list">${P.map(q=>{const Q=g.P[q.id];return `<button class="tab" role="listitem" data-a="wzlook" data-k="${q.id}" style="${pc(q.color)}" aria-pressed="${look===q.id}"><div class="tn">${botHead(q)}${esc(nm(q))}${g.turn===q.id&&g.phase==='play'&&!Q.passed?' ▶':Q.passed&&g.phase==='play'?' ✋':''}</div><div class="ts num">${g.phase==='done'?g.fin[q.id].tot:wzDr(g,q.id).length+'🐉'}</div><div class="tr"><span class="ccgd" title="Coins">${wzI('coin')}${Q.coin}</span><span class="ccgd" title="Eggs">${wzI('egg')}${wzEggs(g,q.id)}</span><span class="ccgd" title="Cards in hand">${wzDrBk}${wzCards(g,q.id)}</span></div></button>`}).join('')}</div>`;
   const L=g.last,word={pass:'passed',exc:'excavated',ent:'enticed a dragon',exp:'explored'};
   out+=`<div class="hfmin htstat ccstat"><img class="ccpic" src="art/wyrmspan-icon.png" alt="" width="66" height="66" onerror="this.remove()"><div><span>${g.phase==='done'?'<b>Game over.</b>':ap?`${botHead(ap)}<b>${esc(nm(ap))}</b> · ${g.ask?esc(g.ask.msg.replace(/\s*\(.*$/,'').toLowerCase()):'choosing an action'}`:''}</span><span class="rlab">Round ${g.rnd+1} of 4</span><small>${L?`${esc(nmid(L.p))} ${word[L.t]||''}`:''}</small></div></div>`;
+  out+=wzHelp(g,V,hide);
   out+=wzObjHtml(g,hide?null:V);
   out+=`<div class="sec"><div class="sec-h"><h3>Card display</h3></div>${wzDisplay(g)}</div>`;
   out+=`<div class="sec"><div class="sec-h"><h3>${look===(V&&V.id)?'Your caves':esc(nmid(look))+'’s caves'}</h3></div>${wzMat(g,look,hide?null:V)}</div>`;
@@ -16568,6 +16674,7 @@ function dwPlayUI(){const g=dwGg(),P=act();
   const V=dwViewer(),hide=!!dwNeedHandoff(),aid=dwAct(g),ap=P.find(p=>p.id===aid);
   out+=`<div class="tabs hftabs nxtabs" role="list">${P.map(q=>{const Q=(g.P||{})[q.id]||{},n=[Q.lead,...(Q.follow||[])].filter(x=>x!=null&&g.sv[x]).length;return `<div class="tab" role="listitem" style="${pc(q.color)}"><div class="tn">${botHead(q)}${esc(nm(q))}${g.turn===q.id&&g.phase==='play'?' ▶':''}${g.fp===q.id?' ①':''}</div><div class="ts num">${g.phase==='done'&&g.fin&&g.fin[q.id]?(g.fin[q.id].win?'🏆':'✗'):n+'👤'}</div><div class="tr">${Q.exiled?'🚪 exiled · ':''}🃏${(Q.hand||[]).length} · 🎲${(Q.dice||[]).length}</div></div>`}).join('')}</div>`;
   out+=`<div class="hfmin htstat"><span>${g.phase==='done'?'<b>Game over.</b>':ap?`${botHead(ap)}<b>${esc(nm(ap))}</b> · ${g.vote?'voting':g.ask?esc(String(g.ask.msg||'').toLowerCase()):'taking a turn'}`:''}</span><span class="rlab">${g.phase==='done'?'':'Round '+(g.rndNo||1)}</span></div>`;
+  out+=dwHelp(g,V,hide);
   out+=dwColony(g)+dwLocs(g);
   if(g.phase==='done')out+=dwEndUI(g);
   else if(hide){const h=dwNeedHandoff();out+=`<div class="sheet-bg yzpassbg"><div class="sheet yzpass" role="dialog" aria-modal="true" aria-labelledby="dwh-h" style="${pc(h.color)}"><svg class="yzpm" viewBox="0 0 40 40" aria-hidden="true"><path d="${MGSHAPE_M}"/></svg><span class="rlab">Pass the phone to</span><h2 id="dwh-h">${esc(nm(h))}</h2><p class="rlab">${g.vote?'Time to vote, in secret.':g.ask&&g.ask.pid===h.id&&g.turn!==h.id?'A question for you.':'It’s your turn.'} Everyone else, look away.</p><button class="btn primary wide" data-a="dwshow" data-k="${h.id}">I’m ${esc(nm(h))}, show my cards</button></div></div>`}
@@ -17036,6 +17143,7 @@ function cnPlayUI(){const g=cnGg(),P=act();
   if(V&&R.t&&g.phase!=='teams'&&!cnBig())out+=R.both?`<p class="rlab cnme">You’re the 🔎 guesser for both teams${g.phase==='guess'?` · now guessing for ${CNTE[g.turn]} ${CNT[g.turn]}`:''}.</p>`:`<p class="rlab cnme">You’re ${R.spy?'the 🕵️ spymaster':'a guesser'} for ${CNTE[R.t]} ${CNT[R.t]}${g.phase!=='done'?(g.turn===R.t?(g.phase==='clue'?(R.spy?' · give your clue below':' · waiting for your clue'):(R.op?' · talk it over and vote below':' · your team is guessing')):' · the other team’s turn'):''}.</p>`;
   if(g.phase==='teams')out+=cnTeamsUI(g);
   out+=cnClueLine(g);
+  out+=cnHelp(g,V,R);
   out+=cnOopsUI(g,V,R);
   if(g.phase==='done')out+=cnDoneUI(g);
   out+=`<div class="cngrid${cnSeesKey(g,V)&&g.phase!=='done'?' spyview':''}" role="grid" aria-label="The board">${g.words.map((w,i)=>cnTile(g,i,V,R)).join('')}</div>`;
@@ -17740,7 +17848,7 @@ function tsPlayUI(){const g=S.tsg,P=act(),big=tsBig();
   if(P.length<4)return out+`<div class="panel" style="padding:16px"><p>Telestrations needs 4 to 8 players. Go back to Players and add more.</p></div>`;
   if(!tsLinked())return out+`<div class="panel tspanel tslinkme"><h2>📱 Link the phones</h2><p>Each phone is a sketchbook. Tap <b>📱 Link</b> at the top, then everyone joins with the code and picks themselves.</p><p>A phone or iPad that picks <b>Just watching</b> becomes the big board for the Big Reveal.</p><p class="hint">Playing with the real books and markers? Use the record sheet instead.</p><div class="cnrow"><button class="btn" data-a="tsurecord">Record a real game instead</button></div></div>`;
   if(!g||tsStale(g))return out+`<div class="panel" style="padding:16px">${waitLoader(tsRes2()?'Passing out sketchbooks…':'Waiting for the host phone…')}</div>`;
-  const V=tsViewer();out+=tsHead(g,V,big);
+  const V=tsViewer();out+=tsHead(g,V,big);out+=tsHelp(g,V,big);
   if(g.phase==='pick')out+=tsPickUI(g,V,big);
   else if(g.phase==='play')out+=tsPlayStep(g,V,big);
   else if(g.phase==='reveal')out+=tsRevealUI(g,V,big);
@@ -18544,6 +18652,8 @@ function ckChoiceLabel(g,me,d,v){const val=v==='null'?null:d==='tl'?v:JSON.parse
   if(d==='land')return `${CK_LI[val]} ${CK_LN[val]}`;
   if(d==='free')return val?'✨ Free (Match Maker)':'Use an action';
   return String(val)}
+function ckHelp(g,me,myTurn){const V=act().find(p=>p.id===me);if(!V||!myTurn||!helpOn(V))return '';if(g.pl&&g.pl.pid===me||g.hy&&g.hy.by===me)return '';
+  return helpBox(V,['Tap cards in your hand','Tap an action: Settle, Recruit, Hire, Add or Discard, and follow its steps','You get 2 actions; then tap <b>✅ End turn</b>'],CKF?1:CKSEL.length?1:g.acts>=1?2:0)}
 function ckFlowHtml(g,me,cands){if(!CKF)return '';const op=ckOpen(cands,CKF.a),name={settle:'Settle',recruit:'Recruit',hire:'Hire',add:'Add',discard:'Discard',inn:'Drafty Inn',wkid:'Wiizzz Kid',end:'End turn'}[CKF.a];
   let body='';
   if(CKF.a==='inn')body=`<div class="cykinnp">${g.inn.map((P,i)=>{const c=P[P.length-1],on=CKPILES.includes(i);return c!=null?`<button class="cykinnpile${on?' on':''}" data-a="ckupile" data-k="${i}" aria-pressed="${on}">${ckCard(g,g.cs[c],{sz:'s',n:P.length})}</button>`:'<span class="cykempty">empty</span>'}).join('')}</div>
@@ -18621,6 +18731,7 @@ function ckPlayUI(){const g=ckGx(),P=act(),big=ckBig();
   CKSEL=CKSEL.filter(c=>(g.hand[me]||[]).includes(c));if(!myTurn&&!(g.hy&&g.hy.by===me))CKF=null;if(!(myTurn&&CKF&&CKF.a==='inn'))CKPILES=[];
   let cands=myTurn&&CKF?ckFlowCands(g,me):[];if(CKF&&CKF.a!=='inn'&&!cands.length)CKF=null;
   const tg=ckTargets(g,me,cands);
+  out+=ckHelp(g,me,myTurn);
   out+=ckChainHtml(g,me);
   const rivals=g.ps.map((_,i)=>g.ps[(g.ps.indexOf(me)+1+i)%g.ps.length]).filter(p=>p!==me);
   out+=`<div class="cykrivals">${rivals.map(p=>ckRulerHtml(g,p,{me,tg,blk:true})).join('')}</div>`;
@@ -19073,7 +19184,7 @@ function bdPlayUI(){const g=S.bdg,P=act(),big=bdBig();
   if(P.length<2)return out+`<div class="panel" style="padding:16px"><p>Beyond Balderdash needs 2 to 8 players. Go back to Players and add more.</p></div>`;
   if(!bdLinked())return out+`<div class="panel bdpanel bdlinkme"><h2>📱 Link the phones</h2><p>Everyone writes their bluff and votes on their own phone. Tap <b>📱 Link</b> at the top, then everyone joins with the code and picks themselves.</p><p>A phone, iPad or TV that picks <b>Just watching</b> becomes the big board with the staircase.</p></div>`;
   if(!g||bdStale(g))return out+`<div class="panel" style="padding:16px">${waitLoader(bdRes2()?'Shuffling the cards…':'Waiting for the host phone…')}</div>`;
-  const V=bdViewer();out+=bdHead(g);
+  const V=bdViewer();out+=bdHead(g);out+=bdHelp(g,V,big);
   if(g.phase==='cat')out+=bdCatUI(g,V,big);
   else if(g.phase==='write')out+=bdWriteUI(g,V,big);
   else if(g.phase==='review')out+=bdReviewUI(g,V,big);
@@ -21432,7 +21543,7 @@ function rcPlayUI(){const g=rcGx(),P=act(),big=rcBig();
   if(RV)ctl+=rcRevealUI(g,pids,false);
   else if(g.phase==='done')ctl+=rcEndUI(g);
   else if(g.ask)ctl+=rcAskUI(g,pids,false);
-  else if(rcPlanning(g))ctl+=pids.length?rcHintsUI(g)+rcPlanUI(g,pids):'';
+  else if(rcPlanning(g))ctl+=pids.length?rcHelp(g,pids)+rcHintsUI(g)+rcPlanUI(g,pids):'';
   else ctl+=`<div class="panel rcdock wait"><p class="rcq">${esc(RCPHN[g.phase]||'')}…</p></div>`;
   const U=g.phase==='done'||RV?[]:rcUsesFor(g,pids);ctl+=rcUsesUI(g,U);
   const mineCh=g.order.filter(k=>pids.includes(g.C[k].pid));
@@ -24343,6 +24454,7 @@ function rkPlay(){const X=RKX(),P=act(),g=rkG(),r=rkCur(),all=rkAll(),T=[P[0],P[
     const over=rkOverNow();out+=`<div class="panel htsum">${rows}</div><div class="actions"><div class="in">${over?(rkRes()?`<button class="btn primary" data-a="finish">Finish &amp; reveal scores</button>`:`<span class="rlab">Game over! Waiting for the host to reveal…</span>`):rkRes()?`<button class="btn sm" data-a="finish">End game</button><button class="btn primary" data-a="rkdeal">Deal hand ${r+2} ›</button>`:`<span class="rlab">Waiting for the host to deal…</span>`}</div></div>`;return out+rkModal()}
   if(V){const L=g.phase==='play'&&g.turn===V.id?rkLegal(g,V.id):[],nesting=g.phase==='nest'&&g.bidder===V.id;RKSEL=RKSEL.filter(c=>hand.includes(c));
     const myT=!!L.length,why=cgDisWhy(g,myT,myT?rkWhy(g,V.id):''),lay=nesting?rkLayable(g.h[V.id]||[]):null,layWhy='House rule: counters can’t be laid aside';
+    out+=bRkHelp(g,V);
     out+=`<div class="hthand" style="--n:${hand.length}" aria-label="Your cards">${hand.map(c=>rkCardEl(c,{btn:true,why:nesting?(lay.includes(c)?'':layWhy):why,sel:nesting?RKSEL.includes(c):RKSEL[0]===c,dis:nesting?!lay.includes(c):!L.includes(c),cls:g.phase==='play'?(L.includes(c)?'ok':'no'):nesting&&!lay.includes(c)?'no':''})).join('')}</div>`;
     if(myT&&why)out+=cgWhyLine('Greyed out: '+why);else if(nesting&&lay.length<hand.length)out+=cgWhyLine('Greyed out: '+layWhy.replace('House rule: c','C')+' (house rule)');
     if(g.phase==='bid'&&g.bidTurn===V.id){const lo=rkMinBid(g);out+=`<div class="panel sdbids"><div class="sdbidgrid">${Array.from({length:8},(_,i)=>lo+i*5).filter(v=>v<=all).map(v=>`<button class="btn" data-a="rkbid" data-k="${v}">${v}</button>`).join('')}</div><button class="btn" data-a="rkbid" data-k="pass" style="margin-top:8px;width:100%">Pass</button></div>`}
@@ -24560,7 +24672,7 @@ function yzScore(){yzLive();const X=YZX(),P=act(),C=yzCols(),done=yzDone(),cur=y
     else{out+=`<div class="nxcard yzroll" style="${pc(cur.color)}"><div class="nxh"><b>${esc(nm(cur))}’s roll</b><span class="rlab">${roll?'🎲 On the phone':'Real dice'}</span></div>`;
     if(roll){out+=`<div class="yzdice${YZSHAKE?' shake':''}">${[0,1,2,3,4].map(i=>d[i]?`<button class="${R.h[i]?'held':HT&&HT.hold&&HT.hold[i]?'tip':''}" data-a="yzhold" data-i="${i}" ${R.n>=3||R.n===0?'disabled':''} aria-pressed="${!!R.h[i]}" aria-label="${R.h[i]?'Holding':'Hold'} ${d[i]}">${yzDie(d[i],50,'',IMGC.includes(cur.color)?cur.color:'red')}${R.h[i]?'<i>HOLD</i>':''}</button>`:`<span class="yzslot big"></span>`).join('')}</div>
       <button class="btn primary wide" data-a="yzroll" ${R.n>=3?'disabled':''}>${R.n===0?'Roll the dice':R.n>=3?'No rolls left: pick a box':`Roll again (${3-R.n} left)`}</button>
-      <p class="rlab" style="margin:6px 0 0">${R.n===0?'Three rolls per turn.':R.n<3?'Tap dice to hold them, then roll again. Or pick a box now.':'Pick a box below.'}</p>`}
+      <p class="rlab" style="margin:6px 0 0">${R.n===0?'Three rolls per turn.':R.n<3?'Tap dice to hold them, then roll again. Or pick a box now.':'Pick a box below.'}</p>${bYzHelp(cur,R)}`}
     else out+=`<div class="yzdice">${[0,1,2,3,4].map(i=>d[i]?`<button data-a="yzdel" data-i="${i}" aria-label="Remove ${d[i]}">${yzDie(d[i],46)}</button>`:`<span class="yzslot"></span>`).join('')}</div>
       <div class="yzpad">${[1,2,3,4,5,6].map(v=>`<button data-a="yzadd" data-v="${v}" ${d.length>=5?'disabled':''} aria-label="Add a ${v}">${yzDie(v,38)}</button>`).join('')}</div>
       ${d.length?`<div class="htbtns" style="margin-top:6px"><button data-a="yzclr">Clear dice</button></div>`:''}
@@ -24880,6 +24992,7 @@ function mtPlayUI(){const X=MTX(),P=act(),g=mtG(),r=mtCur(),N=mtN(),sc=P.map(mtT
   const order=[...(V?[V.id]:[]),'mx',...g.ps.filter(id=>!V||id!==V.id)];
   out+=zmBox('mt',`<div class="mttrains">${order.map(k=>mtTrainEl(g,k,V,selT)).join('')}</div>`);
   if(V&&g.phase==='play'){const h=g.h[V.id]||[],playable=new Set(moves.map(m=>m.t));
+    out+=bMtHelp(g,V,mine,moves,selT,needK,needE);
     out+=`<div class="mtme" style="${pc(V.color)}"><div class="gpon"><b>${S.lk||mtHumans().length<2?'Your dominoes':esc(nm(V))+'’s dominoes'}</b><span class="num">${h.length} · ${h.reduce((s,t)=>s+mtPip(t),0)} dots</span></div>
       ${dmHand(g,V,mine,playable,selT,'mt',mine?mtTileWhy(g,V.id):'')}</div>`;
     if(mine)out+=`<div class="actions"><div class="in">${uxCanUndo(g,V.id)?uxUndoBtn('mtpundo'):''}${g.bt?`${!g.tr[V.id].t.length&&!moves.length&&!g.drew&&g.yard.length&&X.drawBuild?`<button class="btn primary" data-a="mtpdraw">Draw from the boneyard</button>`:''}<button class="btn${moves.length?'':' primary'}" data-a="mtpdone">Done building</button>`
@@ -25084,6 +25197,7 @@ function cfPlayUI(){const P=act(),g=cfG(),r=cfCur(),N=cfN(),sc=P.map(cfTot),lo=M
   const spots=[...g.nodes.map((N,i)=>!N.blk&&N.ln.length<N.need?'n'+i:null).filter(Boolean),...g.lines.map((L,i)=>L.closed?null:'l'+i).filter(Boolean).reverse()];
   out+=zmBox('cf',`<div class="mttrains">${spots.map(s=>cfRowEl(g,s,V,selT)).join('')||'<p class="rlab">No open ends.</p>'}</div>`);
   if(V&&g.phase==='play'){const h=g.h[V.id]||[],playable=new Set(moves.map(m=>m.t));
+    out+=bCfHelp(g,V,mine,moves,selT,pend,pv);
     out+=`<div class="mtme" style="${pc(V.color)}"><div class="gpon"><b>${S.lk||cfHumans().length<2?'Your dominoes':esc(nm(V))+'’s dominoes'}</b><span class="num">${h.length} · ${h.reduce((s,t)=>s+mtPip(t),0)} dots</span></div>
       ${dmHand(g,V,mine,playable,selT,'cf',mine?cfTileWhy(g):'')}</div>`;
     if(mine&&(!moves.length||uxCanUndo(g,V.id)))out+=`<div class="actions"><div class="in">${uxCanUndo(g,V.id)?uxUndoBtn('cfpundo'):''}${moves.length?'':!g.drew&&g.yard.length?`<button class="btn primary" data-a="cfpdraw">Draw from the boneyard</button>`:`<button class="btn primary" data-a="cfppass">Pass</button>`}</div></div>`}
@@ -26060,7 +26174,7 @@ const helpOn=p=>!!p&&!p.bot&&!S.demo&&!(SET.helpOff||[]).includes(helpKey(p));
 function helpSet(p,on){const k=helpKey(p);if(!k)return;const L=(SET.helpOff||[]).filter(x=>x!==k);if(!on)L.push(k);SET.helpOff=L;saveSet()}
 /* steps: array of strings (HTML ok); at: index of the step to do now (earlier ones show as done) */
 function helpBox(p,steps,at,title){if(!helpOn(p)||!steps||!steps.length)return '';at=Math.max(0,Math.min(steps.length-1,at||0));
-  const solo=!S.lk&&act().filter(q=>!q.bot).length>1,who=solo?esc(nm(p))+', ':'';
+  const solo=!S.lk&&act().filter(q=>!q.bot).length>1,who=solo?esc(nm(p))+': ':'';
   return `<div class="panel ftstep" role="status">${title?`<b class="ftst">${who}${title}</b>`:solo?`<b class="ftst">${esc(nm(p))}’s turn</b>`:''}<ol>${steps.map((t,i)=>`<li class="${i<at?'done':i===at?'now':''}">${i===at?'<b>Now:</b> ':''}${t}</li>`).join('')}</ol><button class="link-btn ftoff" data-a="helpoff" data-k="${esc(p.id)}">Turn off step-by-step help${solo?' for '+esc(nm(p)):''}</button></div>`}
 const hintOn=()=>SET.hints!==false&&SET.hints!=='off'&&!!HINTGAMES[S.game]&&S.screen==='score'&&S.started&&!S.finished&&!S.demo&&(()=>{try{return playingOn()&&!!S[HINTGAMES[S.game][0]]}catch(e){return false}})();
 /* a big, clear "Your turn" banner in games the phone plays */
@@ -26240,6 +26354,7 @@ function qpPlayUI(){const X=QKX(),P=act(),g=qpG(),sc=P.map(qkTot),hi=Math.max(..
         :me.stop?(()=>{const w=g.ps.filter(id=>id!==V.id&&(!g.pl[id].stop||g.pl[id].ask)).map(nmid);const wk=(S.gameId||'')+':'+g.r+':'+V.id;if(!QPWAITAT[wk])QPWAITAT[wk]=Date.now();return `<div class="qpwait${me.ex?' ex':''}" role="status" style="animation-delay:-${Date.now()-QPWAITAT[wk]}ms"><b>${me.ex?'💥 Your pot exploded!':'✋ You stopped.'}</b><span>${w.length?`Waiting for ${esc(w.join(', ').replace(/, ([^,]*)$/,' and $1'))}…`:'Scoring…'}</span></div>`})():''}</div>`;
       if(!me.stop&&!A&&(me.d6||[]).length)out+=`<div class="qpask"><b>🧙 Silver witch: place these in the order you like</b><span class="rlab">Tap chips one at a time to put them in your pot. The rest go back in the bag.</span><div class="qpaskc">${me.d6.map(c=>qpChipEl(c,{btn:true,attr:` data-a="qpd6" data-k="${c}"`})).join('')}</div><button class="btn sm" data-a="qpd6" data-k="">Put the rest back</button></div>`;
       if(!me.stop&&!A&&((me.ha||[]).length||(me.aside||[]).length||(me.saved||[]).length))out+=`<div class="qpask qpaside"><b>🍄 Set aside</b>${(me.ha||[]).length?`<span class="rlab">Tap to place it in your pot now (it must be used this round).</span><div class="qpaskc">${me.ha.map(c=>qpChipEl(c,{btn:true,attr:` data-a="qpha" data-k="${c}"`})).join('')}</div>`:''}${(me.aside||[]).length||(me.saved||[]).length?`<span class="rlab">Red chips to place after you stop${(me.saved||[]).length?` (${me.saved.length} saved from earlier)`:''}.</span><div class="qpaskc">${(me.aside||[]).concat(me.saved||[]).map(c=>qpChipEl(c)).join('')}</div>`:''}</div>`;
+      out+=bQpBrewHelp(g,V,me);
       if(QKX().herb)out+=qpWitchUI(g,V,me);
       if(!me.stop&&!A&&!(me.d6||[]).length&&me.sf===false)out+=`<div class="actions"><div class="in"><span class="rlab">Read your fortune teller card first, then tap Got it.</span></div></div>`;
       if(!me.stop&&!A&&me.sf!==false&&!qpAllReady(g)){const w=qpNotReady(g),wk='rd:'+(S.gameId||'')+':'+g.r+':'+V.id;if(!QPWAITAT[wk])QPWAITAT[wk]=Date.now();out+=`<div class="qpwait" role="status" style="animation-delay:-${Date.now()-QPWAITAT[wk]}ms"><b>✋ You’re ready</b><span>Waiting for ${esc(w.join(', ').replace(/, ([^,]*)$/,' and $1'))} to tap Ready…</span></div>`}
@@ -26247,7 +26362,7 @@ function qpPlayUI(){const X=QKX(),P=act(),g=qpG(),sc=P.map(qkTot),hi=Math.max(..
   if(g.phase==='eval'||g.phase==='done'){
     const SUM=`<div class="panel htsum">${P.map(q=>{const R=qkR(q,r),x=qkParts(q,r)||{},B=qkB(q,r),L=g.pl[q.id];return `<div class="srow" style="${pc(q.color)}"><span class="rlab"><i class="dot"></i> <b>${esc(nm(q))}</b>${qpWChips(q,r)}${L.done&&g.phase==='eval'?' ✓':''}<br><small>space ${(QKPOT[R.s]||[0])[0]}${R.ex?' · 💥 '+(R.ch==='coins'?'took coins':'took points'):''}${R.die?' · 🎲 '+R.die.replace('vp','+').replace('pump','orange chip'):''}${B.notes.length?' · '+esc(B.notes.join(', ')):''}</small></span><span class="num"><b>+${x.v||0}</b> · ${qkTot(q)}</span></div>`}).join('')}</div>`;
     if(!(me&&g.phase==='eval'))out+=SUM;
-    if(me&&g.phase==='eval'){const R=qkR(V,r),coins=qpCoins(V,r),spent=qpSpent(me),rub=qpRubies(V,r),canBuy=qpCanBuy(r)&&(!me.ex||R.ch==='coins'||qkWid(V,r,'full'));
+    if(me&&g.phase==='eval'){const R=qkR(V,r),coins=qpCoins(V,r),spent=qpSpent(me),rub=qpRubies(V,r),canBuy=qpCanBuy(r)&&(!me.ex||R.ch==='coins'||qkWid(V,r,'full'));out+=bQpEvalHelp(g,V,me,R,canBuy,r);
       out+=`<div class="qpme" style="${pc(V.color)}"><div class="gpon"><b>${S.lk||qpHumans().length<2?'Your turn to score':esc(nm(V))}</b></div><div class="qpwallet${QKX().herb?' w3':''}"><div class="qpw"><span class="qpwi" aria-hidden="true">🪙</span><b class="num">${canBuy?coins-spent:coins}</b><small>${canBuy&&spent?`coins left (of ${coins})`:'coins'}</small></div><div class="qpw rb"><span class="qpwi">${QPRB}</span><b class="num">${rub}</b><small>rubies</small></div>${QKX().herb?`<div class="qpw pn"><span class="qpwi">${qpWChips(V,r)}</span><b class="num">${qkPennies(V)}</b><small>penn${qkPennies(V)===1?'y':'ies'}</small></div>`:''}</div>`;
       if(me.ex&&!qkWid(V,r,'full'))out+=`<div class="qpsec"><b>💥 Your pot exploded: pick one</b><div class="seg"><button data-a="qpch" data-k="vp" aria-pressed="${R.ch!=='coins'}">${(QKPOT[R.s]||[0,0])[1]} points</button><button data-a="qpch" data-k="coins" aria-pressed="${R.ch==='coins'}">🪙 ${(QKPOT[R.s]||[0])[0]} coins to shop</button></div></div>`;
       if(me.sch>0)out+=`<div class="qpsec"><b>😈 Schadenfreude: pick ${me.sch>1?me.sch+' free 2-chips':'a free 2-chip'}</b> <span class="rlab">The player to your right exploded.</span><div class="qpshop">${qpChips(2).map(c=>`<button class="qpbuy" data-a="qpsch" data-k="${c}">${qpChipEl(c)}</button>`).join('')}</div></div>`;
@@ -26681,6 +26796,7 @@ function ohPlay(){const X=OHX(),P=act(),g=ohG(),r=ohCur(),N=ohN(),sc=P.map(ohTot
   if(g.phase==='done'){const rows=P.map(q=>{const c=ohCalc(q,g.r);return `<div class="srow" style="${pc(q.color)}"><span class="rlab"><i class="dot"></i> <b>${esc(nm(q))}</b><br><small>${c?esc(ohWords(c)):''}</small></span><span class="num"><b>${c&&c.v>0?'+':''}${c?c.v:0}</b> · ${ohTot(q)}</span></div>`}).join('');
     const over=ohOverNow();out+=`<div class="panel htsum">${rows}</div><div class="actions"><div class="in">${over?(ohRes()?`<button class="btn primary" data-a="finish">Finish &amp; reveal scores</button>`:`<span class="rlab">Game over! Waiting for the host to reveal…</span>`):ohRes()?`<button class="btn sm" data-a="finish">End game</button><button class="btn primary" data-a="ohdeal">Deal round ${r+2} ›</button>`:`<span class="rlab">Waiting for the host to deal…</span>`}</div></div>`;return out+ohModal()}
   if(V){const L=g.phase==='play'&&g.turn===V.id?ohLegal(g,V.id):[],myT=!!L.length,why=cgDisWhy(g,myT,myT&&g.t.length&&L.length<(g.h[V.id]||[]).length?`Must follow suit (${HTSU[g.t[0].c[1]]}︎)`:'');
+    out+=bOhHelp(g,V,X);
     out+=`<div class="hthand" style="--n:${hand.length}" aria-label="Your cards">${hand.map(c=>htCardEl(c,{btn:true,why,sel:OHSEL===c,dis:!L.includes(c),cls:[g.phase==='play'?(L.includes(c)?'ok':'no'):'',c[1]===g.tr?'trump':''].join(' ').trim()})).join('').replace(/data-a="htcard"/g,'data-a="ohcard"')}</div>`;
     if(g.phase==='bid'&&g.bids[V.id]===undefined&&(!X.hook||g.bidTurn===V.id)){const ban=ohBanned(g,V.id);
       out+=`<div class="panel sdbids"><div class="sdbidgrid">${Array.from({length:n+1},(_,i)=>i).map(v=>`<button class="btn" data-a="ohbid" data-k="${v}" ${ban===v?`disabled title="Hook rule: the dealer can’t make the bids add up to ${n}"`:''}>${v}</button>`).join('')}</div>${ban!==null?cgWhyLine(`Hook rule: as dealer you can’t bid ${ban} (the bids would add up to ${n}).`):''}</div>`}
