@@ -5642,9 +5642,11 @@ const hfBeat=()=>{const X=HX(),P=act();if(!hfReached())return '';const s=[...P].
 const hfReached=()=>hfPts()&&act().some(q=>hfTot(q)>=HX().target);
 const fmtN=v=>Number(v).toLocaleString();
 function hfR(p,r){const a=p.hf||(p.hf=[]);return a[r]||(a[r]={cl:0,dt:0,wb:0,c:{},out:false,l:{},r3:0,b3:0})}
-function hfCalc(p,r,X0){const R=(p.hf||[])[r];if(!R)return null;const X=X0||HX(),g=hfGroups(X),TOT=X.count==='totals';
+/* by card vs point totals is kept per team per round (Dec 14: mixing them between teams lost points); older rounds: worked out from what was typed */
+function hfMode(R,X,k){if(R&&R['m_'+k])return R['m_'+k];const tk=k==='count'?'ct':'lt',ok=k==='count'?'c':'l',hasT=!!(R&&+R[tk]),hasC=!!(R&&Object.values(R[ok]||{}).some(v=>+v));if(hasT&&!hasC)return 'totals';if(hasC&&!hasT)return 'cards';return X[k]}
+function hfCalc(p,r,X0){const R=(p.hf||[])[r];if(!R)return null;const X=X0||HX(),g=hfGroups(X),TOT=hfMode(R,X,'count')==='totals';
   const books=(+R.cl||0)*X.clean+(+R.dt||0)*X.dirty+(X.wildBook?(+R.wb||0)*X.wild:0);
-  let cards=TOT?(+R.ct||0):g.reduce((s,[k,,v])=>s+(+(R.c||{})[k]||0)*v,0),out=R.out?X.out:0,left=X.countL==='totals'?(+R.lt||0):g.reduce((s,[k,,v])=>s+(+(R.l||{})[k]||0)*v,0);
+  let cards=TOT?(+R.ct||0):g.reduce((s,[k,,v])=>s+(+(R.c||{})[k]||0)*v,0),out=R.out?X.out:0,left=hfMode(R,X,'countL')==='totals'?(+R.lt||0):g.reduce((s,[k,,v])=>s+(+(R.l||{})[k]||0)*v,0);
   const n3=+R.r3p||0,melded=books>0||cards>0;let r3v=X.r3play?n3*X.r3pts+(n3>=4?(X.r3all||0):0):0;if(X.r3neg&&!melded)r3v=-r3v;
   const played=(X.b3meld?(+R.b3p||0)*X.b3pts:0);cards+=played;if(R.out&&R.cc&&X.concealed)out+=X.concealed;
   const threes=(+R.r3||0)*X.r3+(+R.b3||0)*X.b3,grab=X.grab?hfGrabs(R)*X.grabPts:0;return {books,cards,out,left,threes,grab,red3:r3v,total:books+cards+out+grab+r3v-left-threes}}
@@ -5703,8 +5705,8 @@ function hfPlayers(){const X0=HX(),X={...X0,teams:hfTeamUI()},PL=hpOn(),m=M(),n=
 
 /* ---- round score sheet ---- */
 function hfOdd(p,r){const R=(p.hf||[])[r],c=hfCalc(p,r);if(!R||!c)return '';const X=HX(),n=o=>Object.values(o||{}).reduce((a,b)=>a+(+b||0),0);
-  if(X.count!=='totals'&&n(R.c)>90)return `${n(R.c)} cards on the table is a lot for one round.`;
-  if(X.countL!=='totals'&&n(R.l)>45)return `${n(R.l)} cards left in hand is a lot.`;
+  if(hfMode(R,X,'count')!=='totals'&&n(R.c)>90)return `${n(R.c)} cards on the table is a lot for one round.`;
+  if(hfMode(R,X,'countL')!=='totals'&&n(R.l)>45)return `${n(R.l)} cards left in hand is a lot.`;
   if(c.cards>2500)return `${fmtN(c.cards)} points of cards on the table is a lot for one round.`;
   if(c.left>1200)return `${fmtN(c.left)} points left in hand is a lot.`;
   if(!X.teams&&R.out&&(c.left||c.threes))return 'This player went out but still has cards left in hand.';
@@ -5721,7 +5723,7 @@ function hfSummary(p,r){const c=hfCalc(p,r)||{books:0,cards:0,out:0,left:0,three
   return `<div class="hfsum"><span>Books <b class="num">${f(c.books)}</b></span><span>Cards <b class="num">${f(c.cards)}</b></span>${c.out?`<span>Went out <b class="num">+${c.out}</b></span>`:''}${c.red3?`<span>Red 3s <b class="num">${c.red3>0?'+':'−'}${Math.abs(c.red3)}</b></span>`:''}${c.grab?`<span>Perfect grab <b class="num">+${c.grab}</b></span>`:''}<span>Left in hand <b class="num">${c.left?'−'+c.left:0}</b></span>${c.threes?`<span>3s <b class="num">−${c.threes}</b></span>`:''}<span class="hfsum-t">Round ${r+1} <b class="num">${f(c.total)}</b></span>${hfOdd(p,r)?`<span class="hfodd">⚠ ${hfOdd(p,r)} Double-check for a typo.</span>`:''}</div>`}
 function hfScore(){if(hpOn()&&S.started&&!S.demo)return hpPlayUI();const X=HX(),P=act();if(S.active>=P.length)S.active=0;const r=hfCur(),N=hfN(),p=P[S.active],R=hfR(p,r),G=hfGroups(),PT=hfPts();
   const nin=(k,v,label)=>`<input class="numin num" data-hfc="${k}" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" value="${v||''}" placeholder="0" aria-label="${label}">`;
-  const TOT=X.count==='totals',TOTL=X.countL==='totals',csg=k=>`<div class="seg hfcseg">${[['cards','By card'],['totals','Point totals']].map(([v,t])=>`<button data-a="hfset" data-k="${k}" data-v="${v}" aria-pressed="${X[k]===v}">${t}</button>`).join('')}</div>`,cseg=csg('count');
+  const TOT=hfMode(R,X,'count')==='totals',TOTL=hfMode(R,X,'countL')==='totals',csg=k=>`<div class="seg hfcseg">${[['cards','By card'],['totals','Point totals']].map(([v,t])=>`<button data-a="hfcm" data-k="${k}" data-v="${v}" aria-pressed="${hfMode(R,X,k)===v}">${t}</button>`).join('')}</div>`,cseg=csg('count');
   const totIn=(k,v,label,sub)=>`<label class="hftot"><span><b>${label}</b><small>${sub}</small></span><input class="numin num" data-hfc="${k}" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" value="${v||''}" placeholder="0" aria-label="${label}"></label>`;
   const grid=(kind,obj)=>(kind==='c'?TOT:TOTL)?totIn(kind==='c'?'ct':'lt',kind==='c'?R.ct:R.lt,'Point total',kind==='c'?'value of every card in books and melds':'value of every card left, not counting 3s'):`<div class="hfgrid">${G.map(([k,l,v])=>`<label><span><b>${l}</b><small>${v} each</small></span>${nin(kind+'.'+k,obj[k],l)}</label>`).join('')}</div>`;
   const books=(+R.cl||0),dirty=(+R.dt||0),wild=(+R.wb||0),short=R.out&&(books<X.needC||dirty<X.needD||(X.wildBook&&wild<X.needW)||books+dirty+wild<(X.needAny||0));
@@ -31374,6 +31376,7 @@ document.addEventListener('click',e=>{
     case 'hftg':{const X=HX();X[k]=!X[k];hfKeep();break}
     case 'hfplaymode':{if(S.started)break;const X=HX();X.play=k==='1'?1:0;const mx=HM().max;while(act().length>mx){const l=[...act()].pop();l.on=false}if(X.play&&X.teams){S.players.forEach(q=>{q.name=q.name||''});let n=act().length;for(const q of S.players){if(n>=4)break;if(!q.on){q.on=true;n++}}}hfKeep();break}
     case 'hfstart':{switchGame(b.dataset.g||'hf');resetScores();clearPlayers();S.started=false;S.screen='map';HX().play=k==='1'?1:0;const mx=HM().max;while(act().length>mx){const l=[...act()].pop();l.on=false}if(HX().play&&HX().teams){let n=act().length;for(const q of S.players){if(n>=4)break;if(!q.on){q.on=true;n++}}}hfKeep();window.scrollTo(0,0);break}
+    case 'hfcm':{const X=HX(),q=act()[S.active];if(q){const R=hfR(q,hfCur());R['m_'+k]=b.dataset.v}X[k]=b.dataset.v;hfKeep();break}
     case 'hfset':{const X=HX(),v=b.dataset.v;X[k]=v==='true'?true:v==='false'?false:/^\d+$/.test(v)?+v:v;if(k==='teams'){S.players.forEach(q=>q.mem=q.mem||['','']);const mx=HM().max;while(act().length>mx){const l=[...act()].pop();l.on=false}if(hpOn()&&X.teams){let n=act().length;for(const q of S.players){if(n>=4)break;if(!q.on){q.on=true;n++}}}}hfKeep();break}
     case 'hfreset':S.hx=JSON.parse(JSON.stringify(HFD()));hfKeep();break;
     case 'hfpick':{const ro=H.roster.find(x=>x.id===k);if(!ro)break;const X={...HX(),teams:hfTeamUI()},low=ro.name.toLowerCase();
@@ -31580,6 +31583,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='620611';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='49d9fa';</script>
 </body>
 </html>
