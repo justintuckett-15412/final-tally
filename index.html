@@ -16969,7 +16969,7 @@ function cnStats(p){const g=S.cng;if(g&&cnPlayOn()&&S.started&&!S.finished&&g.tm
   const D=p.cn||{};return [{k:'Result',v:D.win?'Won':'Lost',i:'🕵️'},{k:'Team',v:D.tm?CNT[D.tm]:'·'},{k:'Role',v:D.spy?'Spymaster':'Guesser'}]}
 
 /* ---------- the play screen ---------- */
-let CNBIG=(()=>{try{return localStorage.getItem('ft-cnbig')==='1'}catch(e){return false}})(),CNMEANT=[],CNPEEK=false,CNPICK=null,CNNUM=1,CNERR='',CNPANEL=true,CNREAD=0,CNFLASH='';
+let CNBIG=(()=>{try{return localStorage.getItem('ft-cnbig')==='1'}catch(e){return false}})(),CNMEANT=[],CNPEEK=false,CNPICK=null,CNNUM=1,CNERR='',CNPANEL=true,CNDONEMIN='',CNREAD=0,CNFLASH='';
 function cnViewer(){if(!cnLinked())return null;return act().find(p=>p.id===S.lk.me)||null}
 function cnRole(g,V){if(!g||!V)return {};if(g.shared===V.id)return {t:g.phase==='teams'||g.phase==='done'?g.tm[V.id]:g.turn==='b'&&g.variant!=='three'?g.tm[V.id]:g.turn,spy:false,op:true,both:true};const t=g.tm[V.id];return {t,spy:g.spy[t]===V.id,op:!!t&&g.spy[t]!==V.id}}
 function cnActor(g){if(!g||g.phase==='done'||g.phase==='teams')return null;if(g.phase==='enemy')return g.spy.r;if(g.phase==='clue')return g.spy[g.turn];const O=cnOps(g,g.turn);return O.find(p=>g.votes[p]===undefined)||O[0]||null}
@@ -17022,7 +17022,7 @@ function cnDoneUI(g){if(g.variant==='coop'){const won=g.win==='r';return `<div c
       next=g.solo?`<div class="cnrow"><button class="btn primary" data-a="cnumvote" data-k="more">▶️ Another game</button><button class="btn" data-a="cnumvote" data-k="done">🏁 We’re done</button></div>`:`<p class="rlab">Another game? When more than half of you agree, it happens.</p><div class="cnrow"><button class="btn${mine==='more'?' primary':''}" data-a="cnumvote" data-k="more">▶️ Another game · ${c('more')}</button><button class="btn${mine==='done'?' primary':''}" data-a="cnumvote" data-k="done">🏁 We’re done · ${c('done')}</button></div><p class="rlab">${g.ps.filter(p=>M.votes[p]).map(p=>esc(cnName(p))+(M.votes[p]==='done'?' 🏁':' ▶️')).join(' · ')||'No votes yet.'}</p>`}
     else next=`<p class="rlab">First to ${cnNeed(M)} wins the match.</p><div class="actions"><div class="in"><button class="btn primary" data-a="cnunext">▶️ Next game</button></div></div>`}
   const head=M.over&&M.fmt!==1?(mw?`${CNTE[mw]} ${CNT[mw]} wins the match ${Math.max(M.wins.r,M.wins.b)}–${Math.min(M.wins.r,M.wins.b)}!`:`It’s a tie, ${M.wins.r}–${M.wins.b}!`):`${CNTE[g.win]} ${CNT[g.win]} team wins!`;
-  return `<div class="panel cndone t-${M.over&&M.fmt!==1?mw||'n':g.win}">${cnIm(cnTI('cn-win',M.over&&M.fmt!==1?mw||g.win:g.win),'','cnwinimg')}<h2>${head}</h2><p>${M.fmt!==1&&M.over?`Last game: ${CNT[g.win]} won. `:''}${g.why==='assassin'?`${CNT[cnOther(g.win)]} found the assassin.`:`${CNT[g.win]} found all ${g.win===g.start?9:8} agents.`}</p>${cnMatchLine(g)}<p class="rlab">The whole key is showing now.</p>${cnMeantUI(g)}${cnShareBtn()}${M.over?`<div class="actions"><div class="in"><button class="btn primary" data-a="finish">See results</button></div></div>`:next}</div>`}
+  return `<div class="panel cndone t-${M.over&&M.fmt!==1?mw||'n':g.win}">${cnIm(cnTI('cn-win',M.over&&M.fmt!==1?mw||g.win:g.win),'','cnwinimg')}<h2>${head}</h2><p>${M.fmt!==1&&M.over?`Last game: ${CNT[g.win]} won. `:''}${g.why==='assassin'?`${CNT[cnOther(g.win)]} found the assassin.`:`${CNT[g.win]} found all ${g.win===g.start?9:8} agents.`}</p>${cnMatchLine(g)}${M.over?'':next}<p class="rlab">The whole key is showing now.</p>${cnMeantUI(g)}${cnShareBtn()}${M.over?`<div class="actions"><div class="in"><button class="btn primary" data-a="finish">See results</button></div></div>`:''}</div>`}
 
 function cnPlayUI(){const g=cnGg(),P=act();
   let out=`<div class="bar"><button class="back" data-a="go" data-s="players" aria-label="Back to players">‹</button><h1 aria-label="Codenames">${g&&g.phase==='done'?'🏁':'🕵️'}</h1>${S.cng&&S.cng.phase!=='teams'?`<button class="btn sm undo" data-a="cnubig" aria-pressed="${cnBig()}" aria-label="Big board for a TV or iPad">📺${cnBig()?' Exit':''}</button>`:''}<button class="btn sm undo rulesbtn" data-a="rules" aria-label="Quick guide">Rules</button></div>`;
@@ -17116,7 +17116,7 @@ let CNNUDGE=null;
 function cnNudgeFx(g,V){const n=g&&g.nudge;if(!n||!V)return;const key=g.gid+':'+n.k;if(CNNUDGE===null){CNNUDGE=Date.now()-n.at>15000?key:'';}if(CNNUDGE===key)return;CNNUDGE=key;if(n.to.includes(V.id)&&g.phase==='guess'){toast(`🔔 ${cnName(n.by)} is waiting for your vote. Tap a word on the board.`);vibe([60,60,60])}}
 function cnFx(){let L=document.getElementById('cnfx');const g=S.game==='codenames'&&cnPlayOn()&&S.started&&!S.demo&&S.screen==='score'?cnGg():null;
   const V=g?cnViewer():null,R=g?cnRole(g,V):{};try{if(g)cnNudgeFx(g,V)}catch(e){}
-  const mode=g&&!cnStale(g)&&!act().some(p=>p.bot)?cnPanelMode(g,V,R):'';
+  const mode=g&&!cnStale(g)&&!act().some(p=>p.bot)?cnPanelMode(g,V,R):'';if(g&&g.phase==='done'&&CNDONEMIN!==g.gid){CNDONEMIN=g.gid;CNPANEL=false}
   if(mode!=='clue'&&CNMEANT.length&&!(g&&cnMeanMode(g,V,R)))CNMEANT=[];
   if(!mode){if(L)L.remove();document.documentElement.style.removeProperty('--cnpad');return}
   const sig=mode+(R.t||'')+(mode==='chat'&&!CNPANEL?'-min':'');
@@ -25298,7 +25298,7 @@ function ctHomeCard(){const st=gamePeek('catan'),x=(st&&st.ctx)||ctSaved(),ck=x.
    Each hole, every player has a grid (4, 6, 8 or 9 cards). Matching lines
    cancel. Low score wins. p.gf[r] = {g:[ranks], v, s, out}
    ===================================================================== */
-const GFDEF={play:0,flipDisc:true,startFlip:true,size:9,lines:'rowcol',negCancel:true,jokers:true,vA:1,v2:-2,vJ:10,vQ:10,vK:0,vJk:-2,quadV:0,end:'rounds',holes:9,target:100,entry:'grid',outRule:'penalty',outP:10,outTie:true};
+const GFDEF={play:0,flipDisc:true,startFlip:true,flip9:3,size:9,lines:'rowcol',negCancel:true,jokers:true,vA:1,v2:-2,vJ:10,vQ:10,vK:0,vJk:-2,quadV:0,end:'rounds',holes:9,target:100,entry:'grid',outRule:'penalty',outP:10,outTie:true};
 const GFX=()=>{if(!S.gfx)S.gfx={...GFDEF};const X=S.gfx;for(const k in GFDEF)if(X[k]===undefined)X[k]=GFDEF[k];return X};
 function gfSaved(){let x=null;try{x=JSON.parse(localStorage.getItem(KEY+'.gfx'))}catch(e){}return Object.assign({...GFDEF},x||{})}
 function gfKeep(){if(S.demo)return;try{localStorage.setItem(KEY+'.gfx',JSON.stringify(GFX()))}catch(e){}}
@@ -25341,7 +25341,7 @@ function gfSetup(){const X=GFX();
   return `<div class="bar"><h1>Golf</h1></div><img class="hero hfhero" src="art/golf-banner.jpg" alt="" width="1200" height="560" onerror="this.remove()">${steps(1)}
   ${guideBtn()}<p class="hint" style="margin-top:14px">Lowest score wins. Golf has lots of versions, so set yours up here; it’s remembered for next time. ${usualUI('golf')}</p>
 ${sec('How you’re playing',S.started?`<div class="rlab"><b>${X.play?'🃏 Playing on the phone':'Scoring real cards'}</b></div>`:`<div class="seg">${[[1,'🃏 Play on the phone'],[0,'Score real cards']].map(([vv,t])=>`<button data-a="gpplaymode" data-k="${vv}" aria-pressed="${!!X.play===!!vv}">${t}</button>`).join('')}</div>`,S.started?'This is set for the whole game. Start a new game to change it.':X.play?'The phone deals the cards and runs every turn: drawing, swapping, flipping and the score. Computer players, pass-and-play and linked phones all work.':'Play with real cards and enter the cards (or totals) each hole. Just score keeping.')}
-  ${X.play?sec('On the phone',tg('flipDisc','Discard a drawn card, then flip one','Don’t want the card you drew? Discard it and turn one of your face-down cards up. Off: discard it and your turn is over.')+tg('startFlip','Flip cards at the start','Everyone turns 2 cards face up before the hole (3 with 9 cards). Off: everyone starts blind.'),''):''}
+  ${X.play?sec('On the phone',tg('flipDisc','Discard a drawn card, then flip one','Don’t want the card you drew? Discard it and turn one of your face-down cards up. Off: discard it and your turn is over.')+tg('startFlip','Flip cards at the start','Everyone turns 2 cards face up before the hole (3 with 9 cards, unless you pick 2 below). Off: everyone starts blind.')+(X.startFlip&&X.size===9?row('With 9 cards, flip','',seg('flip9',[['3','3 cards'],['2','2 cards']])):''),X.startFlip&&X.size===9&&X.flip9===2?'House rule: everyone flips 2 cards to start, not 3.':''):''}
   ${sec('Cards in your layout',`<div class="seg gfsize">${[['4','4'],['6','6'],['8','8'],['9','9']].map(([v,t])=>`<button data-a="gfset" data-k="size" data-v="${v}" aria-pressed="${String(X.size)===v}">${t} cards</button>`).join('')}</div>`,`${rows} rows of ${cols}.`)}
   ${sec('What cancels to 0',(X.size===9?seg('lines',[['col','Columns'],['rowcol','Rows & columns'],['all','+ Diagonals']]):'')+tg('negCancel','Negative cards cancel too','Off: a match of 2s or jokers keeps its minus points.')+(X.size!==9?row('Two matching columns','bonus (minus is good)',st('quadV',X.quadV,-50,0,5,'points')):''),
     X.size===9?(X.lines==='col'?'A column of 3 matching cards scores 0.':X.lines==='all'?'Any row, column or diagonal of 3 matching cards scores 0. A card can count in more than one.':'Any row or column of 3 matching cards scores 0. A card can count in both.'):`A matching pair in a column scores 0.${X.quadV?` Four of a kind (two matching columns) adds ${X.quadV}.`:''}`)}
@@ -27475,7 +27475,7 @@ function gpBuild(game,n){if(game==='gnome'){const L=[],add=(v,k)=>{for(let i=0;i
   return L.map((c,i)=>c+'#'+i)}
 function gpDeal(r){const P=act(),game=S.game,dealer=P[r%P.length].id,size=gpSize({game});
   const g={_atom:1,r,game,h:{},deck:htShuffle(gpBuild(game,P.length)),disc:[],dealer,turn:null,phase:'flip',need:{},hold:null,flip:null,ender:null,left:[],last:null,msg:'',n:0};
-  P.forEach(p=>{g.h[p.id]=Array.from({length:size},()=>({c:g.deck.pop(),up:false,gone:false}));g.need[p.id]=game==='golf'&&size===9?3:2});
+  P.forEach(p=>{g.h[p.id]=Array.from({length:size},()=>({c:g.deck.pop(),up:false,gone:false}));g.need[p.id]=game==='golf'&&size===9?(GFX().flip9===2?2:3):2});
   if(game==='gnome'){g.dps=[[],[]];g.hzf={};g.bounce=null;g.left2=null;for(const k of [0,1]){let c=g.deck.pop(),guard=0;while(gpRank(c)==='H'&&guard++<10){g.deck.unshift(c);c=g.deck.pop()}g.dps[k].push(c)}}
   else g.disc.push(g.deck.pop());
   if(game==='golf'&&!GFX().startFlip)P.forEach(p=>g.need[p.id]=0);
@@ -30581,7 +30581,7 @@ document.addEventListener('click',e=>{
     case 'tphand':{S.hr=+b.dataset.v;LPTIP=null;window.scrollTo(0,0);break}
     case 'tpnext':{S.hr=tpCur()+1;window.scrollTo(0,0);break}
     case 'gfst':{const X=GFX();X[k]=X[k]+(+b.dataset.d);gfKeep();break}
-    case 'gfset':{const X=GFX();X[k]=k==='size'?+b.dataset.v:b.dataset.v;gfKeep();GFSEL=null;break}
+    case 'gfset':{const X=GFX();X[k]=k==='size'||k==='flip9'?+b.dataset.v:b.dataset.v;gfKeep();GFSEL=null;break}
     case 'gftg':{const X=GFX();X[k]=!X[k];gfKeep();break}
     case 'gfmode':S.gfgrid=b.dataset.v;GFSEL=null;break;
     case 'gfcell':{const i=+b.dataset.i,c=+b.dataset.c,r=gfCur();GFSEL=GFSEL&&GFSEL.i===i&&GFSEL.c===c&&GFSEL.r===r?null:{i,c,r};break}
@@ -31331,6 +31331,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='81ec4c';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='0cd3ba';</script>
 </body>
 </html>
