@@ -27128,7 +27128,7 @@ const DOSUX={fp:g=>[g.deck.length,g.disc.length],ok:(g,p)=>g.phase==='play'&&g.t
 const FCUX={fp:g=>[g.deck.length],ok:(g,p)=>g.phase==='play'&&g.turn===p&&!!g.drew};
 const PZUX={fp:g=>[g.deck.length],ok:(g,p)=>g.phase==='play'&&g.turn===p&&!!g.drew&&!g.pass};
 const HPUX={fp:(g,p)=>[g.deck.length,(g.ft[p]||[]).length,!!(g.inF||{})[p]],ok:(g,p)=>g.phase==='play'&&g.turn===p&&!!g.drew};
-const GPUX={fp:(g,p)=>[g.deck.length,(g.h[p]||[]).filter(x=>!x.up).length,g.phase],ok:(g,p)=>g.phase==='play'&&g.turn===p&&!!(g.hold&&g.hold.p===p||g.left2&&g.left2.p===p||g.bounce&&g.bounce.p===p||g.flip===p&&g.tossC)&&!(g.hzf||{})[p]};
+const GPUX={fp:(g,p)=>[g.deck.length,(g.h[p]||[]).filter(x=>!x.up).length,g.phase],ok:(g,p)=>g.phase==='play'&&g.turn===p&&!!(g.hold&&g.hold.p===p||g.left2&&g.left2.p===p||g.bounce&&g.bounce.p===p||g.flip===p&&(g.tossC||g.tossD))&&!(g.hzf||{})[p]};
 const LKQF={
   rcMove:(pid,mv)=>{const g=S.rcg;return !!g&&typeof rcMoveQ==='function'&&rcMoveQ(g,pid,mv)},
   rcPick:(pid,ch)=>S.game==='robinson'&&typeof rcPickSet==='function'&&rcPickSet(pid,ch),
@@ -27470,8 +27470,8 @@ function gpTake(g,pid,from){if(gpGN(g))return gpnTake(g,pid,from);if(g.phase!=='
 function gpPlace(g,pid,i){if(gpGN(g))return gpnPlace(g,pid,i);const h=g.hold;if(!h||h.p!==pid)return false;const x=g.h[pid][i];if(!x||x.gone)return false;
   const old=x.c,was=x.up;x.c=h.c;x.up=true;g.disc.push(old);g.hold=null;g.last={p:pid,i};g.n++;g.msg=`${nmid(pid)} swapped the ${gpName(g,h.c)} for ${was?'a '+gpName(g,old):'a face-down '+gpName(g,old)}.`;gpClear(g,pid);gpEndTurn(g,pid);return true}
 function gpToss(g,pid){if(gpGN(g))return gpnToss(g,pid);const h=g.hold;if(!h||h.p!==pid||h.from!=='deck')return false;g.disc.push(h.c);g.hold=null;g.n++;g.msg=`${nmid(pid)} discarded the ${gpName(g,h.c)}.`;
-  const canFlip=g.h[pid].some(x=>!x.up&&!x.gone);if((gpSK(g)||GFX().flipDisc)&&canFlip){g.flip=pid;return true}gpEndTurn(g,pid);return true}
-function gpFlipOne(g,pid,i){if(g.flip!==pid)return false;const x=g.h[pid][i];if(!x||x.up||x.gone)return false;x.up=true;g.flip=null;g.last={p:pid,i};g.n++;g.msg+=` Flipped a ${gpName(g,x.c)}.`;if(gpGN(g)){const c=g.tossC;g.tossC=null;gpnLeft(g,pid,c);if(g.left2&&g.left2.p===pid&&g.left2.c===c)g.left2.sk=1;return true}gpClear(g,pid);gpEndTurn(g,pid);return true}
+  const canFlip=g.h[pid].some(x=>!x.up&&!x.gone);if((gpSK(g)||GFX().flipDisc)&&canFlip){g.flip=pid;g.tossD=h.c;return true}gpEndTurn(g,pid);return true}
+function gpFlipOne(g,pid,i){if(g.flip!==pid)return false;const x=g.h[pid][i];if(!x||x.up||x.gone)return false;x.up=true;g.flip=null;g.tossD=null;g.last={p:pid,i};g.n++;g.msg+=` Flipped a ${gpName(g,x.c)}.`;if(gpGN(g)){const c=g.tossC;g.tossC=null;gpnLeft(g,pid,c);if(g.left2&&g.left2.p===pid&&g.left2.c===c)g.left2.sk=1;return true}gpClear(g,pid);gpEndTurn(g,pid);return true}
 function gpEndTurn(g,pid){if(g.ender){g.left=g.left.filter(x=>x!==pid);if(!g.left.length){gpScore(g);return}}
   else if(gpAllUp(g,pid)){g.ender=pid;g.left=act().map(p=>p.id).filter(x=>x!==pid);g.msg+=` ${nmid(pid)} has every card face up! Everyone else gets one more turn.`;gLog(g,`${nmid(pid)} went out first`,'🚪',1);gAnn(g,`${nmid(pid)} went out!`,'Every card is face up. Everyone else gets one more turn.','🚪');gFx(g,pid,'star');if(!g.left.length){gpScore(g);return}}
   let nx=gpNext(g,pid);if(g.ender){let guard=0;while(!g.left.includes(nx)&&guard++<20)nx=gpNext(g,nx)}g.turn=nx}
@@ -27609,6 +27609,7 @@ function gpPlay(){const P=act(),g=gpG(),GN=S.game==='gnome',SK=S.game==='skyjo'|
   else if(GN&&mine&&hold)status=hold.from==='bounce'?`<b>Tap another of your cards</b> to swap the bounced ${esc(gpName(g,hold.c))} in.`:`<b>Tap one of your cards to swap the ${esc(gpName(g,hold.c))} in</b>, or skip it${GNX().skipFlip&&hold.from==='deck'&&gpRank(hold.c)!=='H'?' and flip one of yours':''}.${gpRank(hold.c)==='M'&&gpnMulls(g.h[V.id],-1)?' You already have a Mulligan: it can only replace that one.':''}${gpRank(hold.c)==='H'?' Skip a Hazard and everyone else flips a card.':''}`;
   else if(GN&&mine)status=`<b>Your turn${S.lk||gpHumans().length<2?'':', '+esc(nm(V))}.</b> Take a card from the deck or either discard pile.${g.ender?' Last turn!':''}`;
   else if(mine&&g.flip===V.id)status='<b>Flip one of your face-down cards.</b>';
+  else if(!GN&&g.flip&&g.tossD&&!mine)status=`${esc(nmid(g.flip))} discarded the ${esc(gpName(g,g.tossD))} and is flipping a card…`;
   else if(mine&&hold)status=`<b>Tap one of your cards to swap it for the ${esc(gpName(g,hold.c))}.</b>${hold.from==='deck'?` Or tap the discard pile to toss it${gpSK(g)||GFX().flipDisc?' and flip a card':''}.`:''}`;
   else if(mine)status=`<b>Your turn${S.lk||gpHumans().length<2?'':', '+esc(nm(V))}.</b> Take the ${gpTop(g)?esc(gpName(g,gpTop(g))):'discard'} or draw from the deck.${g.ender?' Last turn!':''}`;
   else if(turnP)status=`${botHead(turnP)}<b>${esc(nm(turnP))}</b> is playing…${g.ender?' (last turns)':''}`;
@@ -27630,7 +27631,8 @@ function gpPlay(){const P=act(),g=gpG(),GN=S.game==='gnome',SK=S.game==='skyjo'|
   if(!GN&&g.phase!=='done'){const top=gpTop(g),canTake=mine&&!hold&&!g.flip&&g.phase==='play',canToss=mine&&hold&&hold.from==='deck',dW=mine&&g.phase==='play'&&!canTake?(g.flip===V.id?'Flip a card first':'You already have a card'):'',tW=!mine||g.phase!=='play'||canTake&&top||canToss?'':hold?'It came from here: put it in your grid':g.flip===V.id?'Flip a card first':'Empty';
     out+=`<div class="gppiles"><button class="gppile" data-a="gpdeck" ${canTake?'':'aria-disabled="true"'}${dW?` title="${dW}"`:''} aria-label="Draw from the deck, ${g.deck.length} left${dW?'. '+dW:''}">${gpCardEl(g,'x',{down:true})}<small>Deck · ${g.deck.length}</small>${uxWhy(dW)}</button>
       <button class="gppile${canTake||canToss?' go':''}" data-a="gpdisc" ${pileMess(g.disc.length)} ${canTake&&top||canToss?'':'aria-disabled="true"'}${tW?` title="${tW}"`:''} aria-label="${canToss?'Discard your card':'Take the top discard'}${tW?'. '+tW:''}">${gpCardEl(g,top)}<small>${canToss?'Toss it here':'Discard'}</small>${uxWhy(tW)}</button>
-      ${hold?`<div class="gphold" aria-label="${hold.p===(V&&V.id)?'Your':esc(nmid(hold.p))+'’s'} card">${gpCardEl(g,hold.c,{cls:'held'})}<small>${hold.p===(V&&V.id)?'Your card':esc(nmid(hold.p))+' has'}</small></div>`:'<div class="gphold gpslot" aria-hidden="true"></div>'}</div>`}
+      ${hold?`<div class="gphold" aria-label="${hold.p===(V&&V.id)?'Your':esc(nmid(hold.p))+'’s'} card">${gpCardEl(g,hold.c,{cls:'held'})}<small>${hold.p===(V&&V.id)?'Your card':esc(nmid(hold.p))+' has'}</small></div>`:'<div class="gphold gpslot" aria-hidden="true"></div>'}</div>`;
+    if(mine&&g.flip===V.id&&g.tossD)out+=`<div class="panel gnskip"><b>You discarded the ${esc(gpName(g,g.tossD))}.</b><ol><li><b>Now:</b> tap one of your face-down cards to flip it.</li><li>That ends your turn.</li></ol></div>`}
   if(g.phase==='play'&&mine&&cgUxCan(g,V.id,GPUX))out+=`<div class="gpbtns">${uxUndoBtn('gpundo')}</div>`;
   if(g.phase==='play'&&mine&&g.ender&&g.ender!==V.id&&!GPLASTOK[(S.gameId||'')+':'+g.r+':'+V.id])out+=`<div class="sheet-bg"><div class="sheet fclast" role="dialog" aria-modal="true" aria-labelledby="gpl-h"><h2 id="gpl-h">⏰ Last turn!</h2><p class="rlab">${esc(nmid(g.ender))} has every card face up. This is your last turn.</p><p class="rlab">${GN?'After it, all your cards flip face up and the round is scored.':'After it, all your cards flip face up and the round is scored.'}</p><button class="btn primary wide" data-a="gplastok">OK</button></div></div>`;
   /* my grid, big */
