@@ -6648,14 +6648,14 @@ function hoAfter(){const app=document.getElementById('app');if(!app||S.screen!==
   const zoneAt=(x,y,ghost)=>{if(ghost)ghost.style.visibility='hidden';const t=document.elementFromPoint(x,y);if(ghost)ghost.style.visibility='';if(!t)return null;
     const dp=t.closest('[data-hodisc]');if(dp)return {disc:true,el:dp};const c=t.closest('.fchand .hodrag');if(c)return {el:c};const n=t.closest('.fchand .honew');if(n)return {pile:'new',el:n};const p=t.closest('.fchand [data-pile]');if(p)return {pile:p.dataset.pile,el:p};return null};
   const clear=()=>document.querySelectorAll('.dropb,.dropa,.hoover').forEach(x=>x.classList.remove('dropb','dropa','hoover'));
-  document.addEventListener('pointerdown',e=>{if(!e.target.closest)return;const el=e.target.closest('.fchand .hodrag'),pile=!el&&e.target.closest('.fcpile.go:not(.dropme)');if(!el&&!pile)return;
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest)return;if(document.querySelector('.dragcard'))dragSweep();const el=e.target.closest('.fchand .hodrag'),pile=!el&&e.target.closest('.fcpile.go:not(.dropme)');if(!el&&!pile)return;
     D={el:el||pile,pile:!!pile,x:e.clientX,y:e.clientY,on:false,id:e.pointerId}},true);
   document.addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.id)return;const dx=e.clientX-D.x,dy=e.clientY-D.y;
     if(!D.on){if(Math.hypot(dx,dy)<9)return;D.on=true;clearTimeout(HOZT);hoZoomOff();const src=D.pile?D.el.querySelector('.htc'):D.el;if(!src){D=null;return}const r=src.getBoundingClientRect(),g=src.cloneNode(true);
       g.classList.add('dragcard');g.style.width=r.width+'px';g.style.height=r.height+'px';g.style.setProperty('--cw',r.width+'px');D.ox=D.x-r.left;D.oy=D.y-r.top;document.body.appendChild(g);D.g=g;if(!D.pile)D.el.style.opacity='.35';document.body.classList.add('hodragging')}
-    D.g.style.transform=`translate(${e.clientX-D.ox}px,${e.clientY-D.oy}px)`;clear();const z=zoneAt(e.clientX,e.clientY,D.g);
+    DRAGT=Date.now();D.g.style.transform=`translate(${e.clientX-D.ox}px,${e.clientY-D.oy}px)`;clear();const z=zoneAt(e.clientX,e.clientY,D.g);
     if(z&&z.el!==D.el){if(z.disc&&!D.pile)z.el.classList.add('hoover');else if(z.disc){}else if(z.pile!==undefined)z.el.classList.add('hoover');else{const r=z.el.getBoundingClientRect();z.el.classList.add(e.clientX<r.left+r.width/2?'dropb':'dropa')}}e.preventDefault()},{passive:false});
-  const end=e=>{if(!D||e.pointerId!==D.id)return;const d=D;D=null;if(!d.on)return;DRAGSUP=Date.now()+400;clear();
+  const end=e=>{if(!D||e.pointerId!==D.id)return;const d=D;D=null;if(!d.on)return;DRAGT=0;DRAGSUP=Date.now()+400;clear();
     const z=e.type==='pointerup'?zoneAt(e.clientX,e.clientY,d.g):null;document.body.classList.remove('hodragging');if(d.g)d.g.remove();d.el.style.opacity='';const V=hoViewer();if(!z||!V){render();return}
     const to=z.pile!==undefined?{pile:z.pile}:(()=>{const r=z.el.getBoundingClientRect();return {c:z.el.dataset.c,after:e.clientX>=r.left+r.width/2}})();
     if(z.disc){if(d.pile){render();return}/* dropped on the discard pile: discard it */const c=d.el.dataset.c;if(S.game==='phase10'){PZSEL=[c];pzAct('pzpdiscpile',{dataset:{}})}else if(HFE()){HPSEL=[c];hpAct('hppdiscpile',{dataset:{}})}else if(S.game==='crowns'){FCSEL=[c];fcAct('fcpdiscpile',{dataset:{}})}save();render();return}
@@ -6667,14 +6667,14 @@ function hoAfter(){const app=document.getElementById('app');if(!app||S.screen!==
   const SRC='.sbme [data-a="sbpsrc"],.sbme .sbdpb,.gphold,.gppile.go,[data-a="gpdeck"]';
   const TGT='[data-a="sbpbuild"],.sbme .sbdpb,.gpme .gpgrid>*,[data-a="gpdisc"],[data-a="gppile"]';
   const keyOf=el=>{const a=el.dataset.a;if(!a)return null;let q=`[data-a="${a}"]`;['i','k','c','f'].forEach(x=>{if(el.dataset[x]!==undefined)q+=`[data-${x}="${el.dataset[x]}"]`});return q};
-  document.addEventListener('pointerdown',e=>{if(!e.target.closest||!['skipbo','golf','skyjo','gnome'].includes(S.game))return;const el=e.target.closest(SRC);if(!el||el.getAttribute('aria-disabled')==='true')return;
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest)return;if(document.querySelector('.dragcard'))dragSweep();if(!['skipbo','golf','skyjo','gnome'].includes(S.game))return;const el=e.target.closest(SRC);if(!el||el.getAttribute('aria-disabled')==='true')return;
     if(el.classList.contains('gphold')&&!/^Your card/.test(el.textContent.trim().split('\n').pop()||'')&&!el.querySelector('small')?.textContent.startsWith('Your'))return;
     D={el,x:e.clientX,y:e.clientY,on:false,id:e.pointerId,q:keyOf(el)}},true);
   document.addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.id)return;const dx=e.clientX-D.x,dy=e.clientY-D.y;
     if(!D.on){if(Math.hypot(dx,dy)<10)return;const src=D.el.querySelector('.gpc,.sbc')||D.el;const r=src.getBoundingClientRect(),g=src.cloneNode(true);g.classList.add('dragcard');g.style.width=r.width+'px';g.style.height=r.height+'px';D.ox=D.x-r.left;D.oy=D.y-r.top;document.body.appendChild(g);D.g=g;D.on=true;clearTimeout(HOZT);hoZoomOff()}
-    D.g.style.transform=`translate(${e.clientX-D.ox}px,${e.clientY-D.oy}px)`;document.querySelectorAll('.dndover').forEach(x=>x.classList.remove('dndover'));
+    DRAGT=Date.now();D.g.style.transform=`translate(${e.clientX-D.ox}px,${e.clientY-D.oy}px)`;document.querySelectorAll('.dndover').forEach(x=>x.classList.remove('dndover'));
     const t=document.elementFromPoint(e.clientX,e.clientY),tg=t&&t.closest(TGT);if(tg&&tg!==D.el)tg.classList.add('dndover');e.preventDefault()},{passive:false});
-  const end=e=>{if(!D||e.pointerId!==D.id)return;const d=D;D=null;if(!d.on)return;DRAGSUP=Date.now()+400;d.g.remove();document.querySelectorAll('.dndover').forEach(x=>x.classList.remove('dndover'));
+  const end=e=>{if(!D||e.pointerId!==D.id)return;const d=D;D=null;if(!d.on)return;DRAGT=0;DRAGSUP=Date.now()+400;d.g.remove();document.querySelectorAll('.dndover').forEach(x=>x.classList.remove('dndover'));
     const t=e.type==='pointerup'?document.elementFromPoint(e.clientX,e.clientY):null,tg=t&&t.closest(TGT);if(!tg||tg===d.el)return;const tq=tg.parentElement&&tg.parentElement.classList.contains('gpgrid')?`.gpme [data-a="gpcell"][data-i="${[...tg.parentElement.children].indexOf(tg)}"]`:keyOf(tg);
     DRAGPLAY=true;try{if(d.q&&!d.el.classList.contains('gphold')){const s1=document.querySelector(d.q);if(s1)s1.click()}const t2=tq&&document.querySelector(tq);if(t2)t2.click()}finally{DRAGPLAY=false}};
   document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',end,true)})();
@@ -24799,13 +24799,13 @@ function dmHand(g,V,mine,playable,selT,act,why){const h=dmOrder(g,V.id,g.h[V.id]
 /* dragging a domino: onto another one to reorder, or onto a glowing train to play it */
 (function(){let D=null;const clear=()=>document.querySelectorAll('.dmhand .dropb,.dmhand .dropa,.mtrow.hoover').forEach(x=>x.classList.remove('dropb','dropa','hoover'));
   const at=(x,y,Q)=>{Q.g.style.visibility='hidden';const t=document.elementFromPoint(x,y);Q.g.style.visibility='';if(!t)return null;const d=t.closest('.dmhand .dmd');if(d&&d!==Q.el)return {d};const r=t.closest('.mtrow');if(r&&r.classList.contains('dmok'))return {r};return null};
-  document.addEventListener('pointerdown',e=>{if(!e.target.closest||!['mextrain','chicken'].includes(S.game))return;const el=e.target.closest('.dmhand .dmd');if(!el)return;D={el,t:el.dataset.t,x:e.clientX,y:e.clientY,on:false,id:e.pointerId}},true);
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest)return;if(document.querySelector('.dragcard'))dragSweep();if(!['mextrain','chicken'].includes(S.game))return;const el=e.target.closest('.dmhand .dmd');if(!el)return;D={el,t:el.dataset.t,x:e.clientX,y:e.clientY,on:false,id:e.pointerId}},true);
   document.addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.id)return;
     if(!D.on){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<9)return;D.on=true;const r=D.el.getBoundingClientRect(),g=D.el.cloneNode(true);g.classList.add('dragcard','dmghost');g.style.width=r.width+'px';g.style.height=r.height+'px';D.ox=D.x-r.left;D.oy=D.y-r.top;document.body.appendChild(g);D.g=g;D.el.style.opacity='.35';document.body.classList.add('hodragging');
       /* trains this domino fits glow while you drag */const G=S.game==='chicken'?cfG():mtG(),V=S.game==='chicken'?cfViewer():mtViewer();D.ks=G&&V&&G.turn===V.id?(S.game==='chicken'?cfSpots(G,V.id,D.t):mtTargets(G,V.id,D.t)):[]}
     /* the screen may redraw mid-drag: keep the right trains glowing */document.querySelectorAll('.mtrow').forEach(x=>{if(D.ks.includes(x.dataset.k))x.classList.add('go','dmok')});
-    D.g.style.transform=`translate(${e.clientX-D.ox}px,${e.clientY-D.oy}px)`;if(e.clientY<50)window.scrollBy(0,-12);else if(e.clientY>innerHeight-40)window.scrollBy(0,12);clear();const z=at(e.clientX,e.clientY,D);if(z&&z.d){const r=z.d.getBoundingClientRect();z.d.classList.add(e.clientX<r.left+r.width/2?'dropb':'dropa')}else if(z&&z.r)z.r.classList.add('hoover');e.preventDefault()},{passive:false});
-  const end=e=>{if(!D||e.pointerId!==D.id)return;const d=D;D=null;if(!d.on)return;DRAGSUP=Date.now()+400;const z=e.type==='pointerup'?at(e.clientX,e.clientY,d):null;clear();d.g.remove();d.el.style.opacity='';document.body.classList.remove('hodragging');
+    DRAGT=Date.now();D.g.style.transform=`translate(${e.clientX-D.ox}px,${e.clientY-D.oy}px)`;if(e.clientY<50)window.scrollBy(0,-12);else if(e.clientY>innerHeight-40)window.scrollBy(0,12);clear();const z=at(e.clientX,e.clientY,D);if(z&&z.d){const r=z.d.getBoundingClientRect();z.d.classList.add(e.clientX<r.left+r.width/2?'dropb':'dropa')}else if(z&&z.r)z.r.classList.add('hoover');e.preventDefault()},{passive:false});
+  const end=e=>{if(!D||e.pointerId!==D.id)return;const d=D;D=null;if(!d.on)return;DRAGT=0;DRAGSUP=Date.now()+400;const z=e.type==='pointerup'?at(e.clientX,e.clientY,d):null;clear();d.g.remove();d.el.style.opacity='';document.body.classList.remove('hodragging');
     const CF=S.game==='chicken',G=CF?cfG():mtG(),V=CF?cfViewer():mtViewer();if(!G||!V||!z){render();return}
     if(z.d){const r=z.d.getBoundingClientRect();dmMove(G,V.id,d.t,z.d.dataset.t,e.clientX>=r.left+r.width/2);vibe(8);render();return}
     if(CF){CFSEL=d.t;cfAct('cfpspot',z.r,z.r.dataset.k)}else{MTSEL=d.t;mtAct('mtptrain',z.r,z.r.dataset.k)}save();render()};
@@ -30140,9 +30140,13 @@ let HSTOUCH=false,HSSCROLL=0,HSDEFER=false;
 document.addEventListener('touchstart',()=>{HSTOUCH=true},{passive:true});
 ['touchend','touchcancel'].forEach(k=>document.addEventListener(k,()=>{HSTOUCH=false},{passive:true}));
 document.addEventListener('scroll',e=>{const el=e.target;if(el&&el.nodeType===1&&el.scrollWidth>el.clientWidth+2&&(HSTOUCH||HSSCROLL))HSSCROLL=Date.now()},{capture:true,passive:true});
-const hsBusy=()=>HSSCROLL&&(HSTOUCH&&Date.now()-HSSCROLL<4000||Date.now()-HSSCROLL<180);
+/* a card being dragged: re-draws wait (iPhone loses the finger-up if the dragged card is redrawn, leaving the floating copy stuck on screen) */
+let DRAGT=0;const dragLive=()=>!!DRAGT&&Date.now()-DRAGT<6000&&!!document.querySelector('.dragcard');
+function dragSweep(){DRAGT=0;document.querySelectorAll('.dragcard').forEach(x=>x.remove());document.body.classList.remove('hodragging');document.querySelectorAll('.dndover,.hoover,.dropb,.dropa').forEach(x=>x.classList.remove('dndover','hoover','dropb','dropa'));document.querySelectorAll('.hodrag,.dmd').forEach(x=>{if(x.style.opacity)x.style.opacity=''})}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&document.querySelector('.dragcard'))dragSweep()});
+const hsBusy=()=>dragLive()||HSSCROLL&&(HSTOUCH&&Date.now()-HSSCROLL<4000||Date.now()-HSSCROLL<180);
 function hsLater(){setTimeout(()=>{if(!HSDEFER)return;if(hsBusy())return hsLater();HSDEFER=false;HSSCROLL=0;try{render()}catch(e){}},200)}
-function render(){if(hsBusy()){if(!HSDEFER){HSDEFER=true;hsLater()}return}if(LKOPTR||!lkqOn())return render0();const o=lkOptState();if(!o)return render0();const real=S;S=o;LKOPTR=true;try{return render0()}finally{LKOPTR=false;S=real}}
+function render(){if(hsBusy()){if(!HSDEFER){HSDEFER=true;hsLater()}return}if(document.querySelector('.dragcard'))dragSweep();if(LKOPTR||!lkqOn())return render0();const o=lkOptState();if(!o)return render0();const real=S;S=o;LKOPTR=true;try{return render0()}finally{LKOPTR=false;S=real}}
 function render0(){
   const CG=S.game==='carc';
   const HG2=HFE(),NG2=S.game==='nerts',PG2=S.game==='pad',DG2=S.game==='darts',LG2=S.game==='pool',TG2=S.game==='hearts',SG2=S.game==='spades',RG2=S.game==='rage',OH2=S.game==='ohell',UN2=S.game==='uno',MK2=S.game==='munchkin',FC2=S.game==='crowns',SB2=S.game==='skipbo',GN2=S.game==='gnome',SK2=S.game==='skyjo',WS2=S.game==='wingspan',WY2=S.game==='wyrmspan',DN2=S.game==='dominion',CD2=S.game==='citadels',TO2=S.game==='tobago',SA2=S.game==='stoneage',PT2=S.game==='phase10',RK2=S.game==='rook',YZ2=S.game==='yahtzee',MT2=S.game==='mextrain',CF2=S.game==='chicken',CT2=S.game==='catan',GF2=S.game==='golf',TP2=S.game==='tripoley',QK2=S.game==='quacks',BG2=S.game==='boggle',SC2=S.game==='scatter',WT2=S.game==='wordtiles',UW2=S.game==='upwords',DW2=S.game==='deadofwinter',CN2=S.game==='codenames',TS2=S.game==='telestrations',CY2=S.game==='coverkingdom',BD2=S.game==='balderdash',RC2=S.game==='robinson';
