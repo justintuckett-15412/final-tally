@@ -7424,6 +7424,12 @@ function rgCardEl(c,o={}){const tag=o.btn?'button':'span',attr=o.btn?` data-a="r
     return `<${tag} class="htc rgc rgact rg${k}${o.cls?' '+o.cls:''}"${w?` style="--rk:${w}"`:''}${attr} aria-label="${RGACT[k]} Rage${o.w&&RGC[o.w]?', '+RGC[o.w][0]:''}${o.sel?', picked':''}"><b>${k==='A'||k==='M'?lab:RGACT[k][0]}</b><i>RAGE</i><em>${k==='A'||k==='M'?(k==='A'?'★':'☠'):RGACT[k]}</em></${tag}>`}
   const [nmC,col]=RGC[c[0]],n=rgNum(c);
   return `<${tag} class="htc rkc rgc${o.cls?' '+o.cls:''}" style="--rk:${col}"${attr} aria-label="${nmC} ${n}${o.sel?', picked':''}"><b${n>=10?' class="ten"':''}>${n}</b><i>${nmC[0]}</i><em>${n}</em></${tag}>`}
+/* step-by-step help: Rage */
+function rgHelp(g,V,myTurnBid,turnP,n){if(!V||!helpOn(V))return '';
+  const st=[`Bid: tap how many of the ${n} trick${n===1?'':'s'} you think you’ll win`,'Play a card each trick: follow the color that was led if you can; if you can’t, play anything (Rage cards too)','Score: win exactly your bid for the most points'];
+  if(g.phase==='bid'&&myTurnBid)return helpBox(V,st,0,g.fore?'You can’t see your own card, only everyone else’s.':'');
+  if(g.phase==='play'&&turnP&&turnP.id===V.id){const led=rgLed(g.t);return helpBox(V,st,1,g.fore?'Tap your card twice to play it (you still can’t see it).':g.t.length?(led?`Follow ${RGC[led][0].toLowerCase()} if you can.`:'A Rage card led: play anything.'):'You lead: play any card.')}
+  return ''}
 function rgPlay(){const X=RGX(),P=act(),g=rgG(),r=rgCur(),N=rgN(),sc=P.map(rgTot),hi=Math.max(...sc),lead=rgLast()>=0&&sc.filter(v=>v===hi).length===1?P[sc.indexOf(hi)]:null;
   let out=`<div class="bar"><button class="back" data-a="go" data-s="players" aria-label="Back to players">‹</button><h1 class="num" aria-label="Round ${r+1} of ${N}">${r+1}/${N}</h1><button class="btn sm undo rulesbtn" data-a="rules" aria-label="Quick guide">Rules</button></div>
   <div class="tabs hftabs nxtabs" role="list">${P.map((q,k)=>`<button class="tab" role="listitem" style="${pc(q.color)}" data-lp="ph:${q.id}" aria-pressed="${!!g&&(g.turn===q.id||g.bidTurn===q.id)}"><div class="tn">${botHead(q)}${esc(nm(q))}${q===lead?' 👑':''}</div><div class="ts num">${sc[k]}</div><div class="tr num">${rgHits(q)} made</div></button>`).join('')}</div>`;
@@ -7443,6 +7449,7 @@ function rgPlay(){const X=RGX(),P=act(),g=rgG(),r=rgCur(),N=rgN(),sc=P.map(rgTot
       label:q=>{const b=g.phase==='bid'&&RGX().bidAll&&!(V&&q.id===V.id)?(g.bids[q.id]===undefined?undefined:'✓'):g.bids[q.id],fc='';return (b===undefined?(g.phase==='bid'?'bidding…':''):b==='✓'?'bid in ✓':`bid ${b} · won ${g.won[q.id]||0}`)+fc+((g.bo[q.id]||0)?` · +${g.bo[q.id]*X.bonusV}`:'')+((g.md[q.id]||0)?` · −${g.md[q.id]*X.madV}`:'')},
       seat:q=>rgRageSeat(q),pop:(()=>{const el=RGX().bidAll?bidPop('rage',g):null;return q=>{const fc=g.fore&&g.phase!=='done'&&(g.h[q.id]||[])[0]&&(V?q.id!==V.id:(q.bot||S.lk))?g.h[q.id][0]:null;
         return (fc?`<span class="rgforec" aria-label="${esc(nm(q))}’s forehead card">${rgCardEl(fc)}</span>`:'')+bidPopHtml(g,el,q)}})(),note:lw?`${esc(nm(lw))} took it`:g.phase==='bid'?'Bidding…':''})}
+  out+=rgHelp(g,V,myTurnBid,turnP,n);
   {const rv=V||me;if(rv&&!rv.bot&&g.phase!=='done')out+=`<div class="ragerow"><button class="btn sm ragebtn" data-a="rgrage" aria-label="Rage! Shake your seat on everyone’s screen">😡<span> Rage!</span></button></div>`}
   if(g.phase==='done'){const rows=P.map(q=>{const c=rgCalc(q,g.r);return `<div class="srow" style="${pc(q.color)}"><span class="rlab"><i class="dot"></i> <b>${esc(nm(q))}</b><br><small>${c?`bid ${c.b}, took ${c.t}${c.hit?' ✓':''}${c.bo?` · +${c.bo*X.bonusV} Bonus`:''}${c.md?` · −${c.md*X.madV} Mad`:''}${c.sw?' · moon!':''}`:''}</small></span><span class="num"><b>${c&&c.v>0?'+':''}${c?c.v:0}</b> · ${rgTot(q)}</span></div>`}).join('');
     const over=rgOverNow();out+=`<div class="panel htsum">${rows}</div><div class="actions"><div class="in">${over?(rgRes()?`<button class="btn primary" data-a="finish">Finish &amp; reveal scores</button>`:`<span class="rlab">Game over! Waiting for the host to reveal…</span>`):rgRes()?`<button class="btn sm" data-a="finish">End game</button><button class="btn primary" data-a="rgdeal">Deal round ${r+2} ›</button>`:`<span class="rlab">Waiting for the host to deal…</span>`}</div></div>`;return out+rgModal()}
@@ -27106,6 +27113,21 @@ function unCardEl(g,c,o={}){const f=unFace(g,c),tag=o.btn?'button':'span',attr=o
   return `<${tag} class="htc unc${wild?' unw':''}${g.side==='D'?' undk':''}${o.w?' named':''}${o.cls?' '+o.cls:''}" style="${st}"${attr} aria-label="${esc(unName(g,c))}${o.w?', color '+UNCOL[o.w][0]:''}${o.sel?', picked':''}${o.why?'. '+esc(o.why):''}"><b${lab.length>2?' class="ten"':''}>${lab}</b><em>${lab}</em>${num?'':`<i>${UNTAG[f.k]}</i>`}</${tag}>`}
 function unShoutEl(g,q){const s=g.shout;if(!s)return '';const k=g.r+':'+s.p+':'+s.k,sn=UNSH.k;if(sn===undefined){UNSH.k=k;UNSH.at=0;return ''}
   if(sn!==k){UNSH.k=k;UNSH.at=Date.now();setTimeout(render,1700)}if(s.p!==q.id||!UNSH.at)return '';const el=Date.now()-UNSH.at;return el<1600?`<i class="bidpop unshout" style="animation-delay:-${el}ms;animation-duration:1.6s" aria-hidden="true">${esc(s.t||'UNO!')}</i>`:''}
+/* step-by-step help: UNO */
+function unHelp(g,V,mine,hand,L,sel){if(!V||!helpOn(V)||!mine||g.phase!=='play'||g.ko[V.id])return '';
+  const two=unCallOn()&&hand.length===2&&!g.uno[V.id]?`Two cards left: tap <b>${unCallWord(g)}!</b> before you play.`:'';
+  if(g.hit)return helpBox(V,['Tap <b>🎯 Press the launcher</b> until it fires or your presses run out'],0);
+  if(g.ask)return helpBox(V,[g.ask.t==='swap'?'Tap the player you want to swap hands with':g.ask.t==='target'?'Tap the player who draws 2':'Tap a color. You flip cards until you hit it, and keep them all'],0);
+  if(g.pend){const st=[];if(unStackOn(g)&&!g.pend.wc)st.push(`Stack a draw card of +${g.pend.v} or more to pass it on`);if(g.pend.ch)st.push('Or tap <b>Challenge!</b> if you think they could have played another card');st.push(g.pend.wc?`Or tap <b>Draw until ${UNCOL[g.pend.wc][0].toLowerCase()}</b>`:`Or tap <b>Take ${g.pend.n} cards</b>`);st[0]=st[0].replace(/^Or t/,'T').replace(/^Or i/,'I');return helpBox(V,st,0,g.pend.wc?'Wild Draw Color!':`Draw ${g.pend.n}!`)}
+  if(g.drawn)return helpBox(V,['Draw a card',unNM(g)?'Play the card you drew':'Play the card you drew, or tap <b>Keep it</b> to end your turn'],1,two);
+  const wild=sel&&!unAW(g)&&unFace(g,sel).col===null&&L.includes(sel);
+  const st=L.length?['Play a card that matches the top card’s color or number, or a Wild (glowing cards can be played)',wild?'Tap the color you want':'Wild? Then pick the color']:['Nothing matches: tap <b>'+(unAT(g)?'🎯 Press the launcher':'Draw a card')+'</b>',unNM(g)?'Keep drawing until you can play':'If the card you draw can be played, play it or tap <b>Keep it</b>'];
+  return helpBox(V,st,wild?1:0,two)}
+/* step-by-step help: DOS */
+function dosHelp(g,V,mine){if(!V||!helpOn(V)||!mine||g.phase!=='play'||g.ko[V.id])return '';const m=g.m;
+  if(g.ask&&g.ask.t==='lay')return helpBox(V,[`Tap ${g.ask.n===1?'a card':g.ask.n+' cards'} in your hand to add to the center row`],0,'Color match bonus!');
+  if(m.drew&&!m.made)return helpBox(V,['Draw a card','Match a center card if you can, or tap <b>No match: add a card ›</b>'],1);
+  return helpBox(V,['Match: tap 1 card with the same number as a center card, or 2 that add up to it, then tap that center card. No match? Tap <b>Draw a card</b>','Keep matching while you can','Tap <b>End turn ›</b>'+(m.bonus?` and add ${m.bonus} card${m.bonus===1?'':'s'} for your color matches`:'')],m.made?1:0)}
 function unPlay(){const X=UNX(),P=act(),g=ung(),r=unCur(),W=X.mode==='wins',low=X.mode==='low',sc=P.map(unTot),best=low?Math.min(...sc):Math.max(...sc),lead=unLast()>=0&&sc.filter(x=>x===best).length===1?P[sc.indexOf(best)]:null;
   let out=`<div class="bar"><button class="back" data-a="go" data-s="players" aria-label="Back to players">‹</button><h1 class="num" aria-label="Hand ${r+1}">#${r+1}</h1><button class="btn sm undo rulesbtn" data-a="rules" aria-label="Quick guide">Rules</button></div>
   <div class="tabs hftabs nxtabs" role="list">${P.map((q,k)=>`<button class="tab" role="listitem" style="${pc(q.color)}" data-lp="ph:${q.id}" aria-pressed="${!!g&&g.phase==='play'&&unActorId(g)===q.id}"><div class="tn">${botHead(q)}${esc(nm(q))}${q===lead?' 👑':''}</div><div class="ts num">${sc[k]}</div><div class="tr num">${W?'wins':`${unWins(q)} won`}</div></button>`).join('')}</div>`;
@@ -27132,8 +27154,8 @@ function unPlay(){const X=UNX(),P=act(),g=ung(),r=unCur(),W=X.mode==='wins',low=
   if(g.phase==='done'){const rows=P.map(q=>{const R=(q.un||[])[g.r]||{},v=unHand(q,g.r);return `<div class="srow" style="${pc(q.color)}"><span class="rlab"><i class="dot"></i> <b>${esc(nm(q))}</b><br><small>${R.won?'went out':R.ko?'knocked out by the Mercy rule':`${(g.h[q.id]||[]).length} cards left, worth ${R.pv||0}`}</small></span><span class="num"><b>${v?'+'+v:0}</b> · ${unTot(q)}</span></div>`}).join('');
     const over=unOver();out+=`<div class="panel htsum">${rows}</div><div class="actions"><div class="in">${over?(unRes()?`<button class="btn primary" data-a="finish">Finish &amp; reveal scores</button>`:`<span class="rlab">Game over! Waiting for the host to reveal…</span>`):unRes()?`<button class="btn sm" data-a="finish">End game</button><button class="btn primary" data-a="unpdeal">Deal hand ${r+2} ›</button>`:`<span class="rlab">Waiting for the host to deal…</span>`}</div></div>`;return out+unModal()}
   if(catchT&&(!V||V.id!==catchT))out+=`<div class="actions unrow"><div class="in"><button class="btn primary uncatchbtn" data-a="unpcatch" data-k="${catchT}">🚨 ${esc(nmid(catchT))} didn’t say ${unCallWord(g)}! Catch them</button></div></div>`;
-  if(unDOS(g))return out+dosHtml(g,V,mine)+unModal();
-  if(V&&!g.ko[V.id]){const L=unLegal(g,V.id),J=unJumpable(g,V.id),sel=UNSEL&&hand.includes(UNSEL)?UNSEL:null;
+  if(unDOS(g))return out+dosHelp(g,V,mine)+dosHtml(g,V,mine)+unModal();
+  if(V&&!g.ko[V.id]){const L=unLegal(g,V.id),J=unJumpable(g,V.id),sel=UNSEL&&hand.includes(UNSEL)?UNSEL:null;out+=unHelp(g,V,mine,hand,L,sel);
     if(unCallOn()&&hand.length&&hand.length<=2&&!g.uno[V.id]&&(hand.length===2||catchT===V.id))out+=`<div class="unorow"><button class="btn unobtn" data-a="unpuno">UNO!</button></div>`;
     if(mine&&g.ask&&(g.ask.t==='swap'||g.ask.t==='target'))out+=`<div class="panel sdbids"><div class="lr sbwho">${unAlive(g).filter(p=>p.id!==V.id).map(p=>`<button style="${pc(p.color)}" data-a="${g.ask.t==='target'?'unpaim':'unpswap'}" data-k="${p.id}"><i></i>${esc(nm(p))} · ${(g.h[p.id]||[]).length}</button>`).join('')}</div></div>`;
     else if(mine&&g.ask)out+=`<div class="panel sdbids"><div class="rktr rgpick">${unSideCols(g).map(s=>`<button class="btn" data-a="unproul" data-k="${s}" style="--rk:${UNCOL[s][1]}"><i></i>${UNCOL[s][0]}</button>`).join('')}</div></div>`;
@@ -27805,6 +27827,10 @@ function sbTick(){if(S.game!=='skipbo'||!sbOn()||!S.started||S.finished||S.scree
 function sbCardEl(c,o={}){const tag=o.btn?'button':'span';if(!c)return `<${tag} class="sbc sbempty${o.cls?' '+o.cls:''}"${o.attr||''} aria-label="${o.lab||'Empty'}">${o.inner||''}</${tag}>`;
   const w=sbWild(c),v=sbVal(c),k=w?'w':v<=4?'b':v<=8?'g':'r';
   return `<${tag} class="sbc sb-${k}${o.cls?' '+o.cls:''}"${o.attr||''} aria-label="${w?(o.as?'Skip-Bo card, as '+o.as:'Skip-Bo wild card'):v}${o.lab?', '+o.lab:''}"><b>${w?(o.as||'★'):v}</b>${w?'<i>WILD</i>':''}${o.cnt?`<small>${o.cnt}</small>`:''}</${tag}>`}
+/* step-by-step help: Skip-Bo */
+function sbHelp(g,V,mine,sel,selC){if(!V||!helpOn(V)||!mine||g.phase!=='play')return '';const hasH=(g.h[V.id]||[]).length>0;
+  const st=['Play onto the building piles (1, 2, 3… up to 12; Skip-Bo cards are wild): tap a card from your hand, stock pile or discard piles, then a building pile','Play your stock pile cards whenever you can. Empty it to win.',hasH?'End your turn: tap a card in your hand, then one of your discard piles':'No cards left to discard: tap <b>End turn</b>'];
+  return helpBox(V,st,0,selC?`Tap a building pile for the ${sbWild(selC)?'Skip-Bo card':sbVal(selC)}${sel.f==='hand'?', or one of your discard piles to end your turn':''}.`:'')}
 function sbPlayUI(){const X=SBX(),P=act(),g=sbG(),r=sbCur(),sc=P.map(sbTot),hi=Math.max(...sc),lead=sbLast()>=0&&sc.filter(v=>v===hi).length===1?P[sc.indexOf(hi)]:null;
   let out=`<div class="bar"><button class="back" data-a="go" data-s="players" aria-label="Back to players">‹</button><h1 class="num" aria-label="Hand ${r+1}">#${r+1}</h1><button class="btn sm undo rulesbtn" data-a="rules" aria-label="Quick guide">Rules</button></div>
   <div class="tabs hftabs nxtabs" role="list">${P.map((q,k)=>`<button class="tab" role="listitem" style="${pc(q.color)}" data-lp="ph:${q.id}" aria-pressed="${!!g&&g.turn===q.id}"><div class="tn">${botHead(q)}${esc(nm(q))}${q===lead?' 👑':''}</div><div class="ts num">${sc[k]}</div><div class="tr num">${g&&g.st[q.id]?g.st[q.id].length+' in stock':''}</div></button>`).join('')}</div>`;
@@ -27814,6 +27840,7 @@ function sbPlayUI(){const X=SBX(),P=act(),g=sbG(),r=sbCur(),sc=P.map(sbTot),hi=M
   if(mine&&g.phase==='play'&&!(g.h[V.id]||[]).length)status+=` Your hand is empty and the draw pile is used up: play what you can, then <button class="btn sm primary" data-a="sbppass">End turn</button>`;
   if(mine&&g.phase==='play'&&cgUxCan(g,V.id,SBUX))status+=' '+uxUndoBtn('sbpundo');
   out+=`<div class="hfmin htstat"><span>${status}</span><span>${esc(g.msg||'')}</span></div>`;
+  out+=sbHelp(g,V,mine,sel,selC);
   out+=`<div class="sbothers">${P.filter(p=>!V||p.id!==V.id).map(p=>`<div class="sbo${g.turn===p.id?' now':''}" style="${pc(p.color)}"><div class="gpon"><b>${botHead(p)}${esc(nm(p))}</b><span class="num">${g.st[p.id].length} left · ${g.h[p.id].length} in hand</span></div>
     <div class="sbrow mini"><span class="sbstock">${sbCardEl(sbTop(g.st[p.id]),{lab:'stock top'})}</span>${g.dp[p.id].map(d=>sbCardEl(sbTop(d),{cnt:d.length>1?d.length:'',lab:'discard pile'})).join('')}</div></div>`).join('')}</div>`;
   /* building piles */
@@ -27970,6 +27997,11 @@ const fcGroupHtml=(cs,k,o={})=>`<div class="fcgrp${o.cls?' '+o.cls:''}"${o.pile!
 const fcLayHtml=(b,k)=>`<div class="fclay">${b.groups.map(gr=>fcGroupHtml(gr,k,{mini:true})).join('')}${b.left.length?fcGroupHtml(b.left,k,{mini:true,cls:'loose',lab:`${b.pen} left`}):''}</div>`;
 /* the groups I made myself (Arrange myself), cleaned up against my current hand */
 function fcMine(g,pid){const h=g.h[pid]||[],used={};const gs=(FCARR[pid]||[]).map(gr=>gr.filter(c=>h.includes(c)&&!used[c]&&(used[c]=1))).filter(gr=>gr.length>=3&&fcIsMeld(gr,g.k));FCARR[pid]=gs;return {groups:gs,loose:fcSort(h.filter(c=>!used[c]),g.k)}}
+/* step-by-step help: Five Crowns */
+function fcHelp(g,V,mine,last,top,r){if(!V||!helpOn(V)||!mine||g.phase!=='play')return '';
+  const draw=`Draw: tap the deck, or take the ${esc(fcName(top))} from the discard pile`;
+  if(last)return helpBox(V,[draw,'Tap one card, then <b>Discard it and lay down</b>. The app lays down everything it can for you.'],g.drew?1:0,'Last turn!');
+  return helpBox(V,[draw,`Discard: tap one card, then <b>Discard</b>. If all your other cards make books and runs (${esc(fcWildName(r))} and jokers are wild), tap <b>Go out</b> instead.`],g.drew?1:0)}
 function fcPlayUI(){if(!fcRes()&&S.fcg&&S.fcg.r!==S.hr)S.hr=S.fcg.r;const X=FCX(),P=act(),g=fcG(),r=fcCur(),sc=P.map(fcTot),lo=Math.min(...sc),lead=fcLast()>=0&&sc.filter(v=>v===lo).length===1?P[sc.indexOf(lo)]:null,tb=fcTB(r);
   let out=`<div class="bar"><button class="back" data-a="go" data-s="players" aria-label="Back to players">‹</button><h1 class="num" aria-label="${tb?'Tie-breaker':`Round ${r+1}`}">${tb?'TB':`#${r+1}`}</h1><button class="btn sm undo rulesbtn" data-a="rules" aria-label="Quick guide">Rules</button></div>
   <div class="tabs hftabs nxtabs" role="list">${P.map((q,i)=>`<button class="tab" role="listitem" style="${pc(q.color)}" data-lp="ph:${q.id}" aria-pressed="${!!g&&g.phase==='play'&&g.turn===q.id}"><div class="tn">${botHead(q)}${esc(nm(q))}${q===lead?' 👑':''}</div><div class="ts num">${sc[i]}</div><div class="tr num">${fcIn(q,r)?(g&&g.out===q.id?'went out':`R${r+1} ${fcHas((q.fc||[])[r])?fcHand(q,r):'·'}`):'sitting out'}</div></button>`).join('')}</div>`;
@@ -27981,6 +28013,7 @@ function fcPlayUI(){if(!fcRes()&&S.fcg&&S.fcg.r!==S.hr)S.hr=S.fcg.r;const X=FCX(
   else if(mine)status=last?`<b>Last turn: pick a card to discard.</b> Then the app lays down everything it can for you.`:`<b>Pick a card to discard.</b>${g.from==='disc'?'':' '}`;
   else if(turnP)status=`${botHead(turnP)}<b>${esc(nm(turnP))}</b> ${g.out?'is taking a last turn…':'is playing…'}`;
   out+=`<div class="hfmin htstat"><span>${status}</span><span>${esc(g.msg||'')}</span></div>`;
+  out+=fcHelp(g,V,mine,last,top,r);
   out+=`<div class="ohup"><span><b>${k} cards · ${fcWildName(r)} are wild</b><br><small>Jokers are always wild · ${g.deck.length} in the draw pile</small></span></div>`;
   const canDraw=mine&&!g.drew;
   const fcWhy=mine&&g.drew?'You already drew':'',center=`<div class="fcpiles"><button class="fcpile${canDraw?' go':''}" data-a="fcpdeck" ${canDraw?'':'aria-disabled="true"'}${canDraw||!mine?'':` title="${fcWhy}"`} aria-label="Draw from the deck, ${g.deck.length} left${fcWhy?'. '+fcWhy:''}">${fcBackEl()}<small>Deck</small>${uxWhy(fcWhy)}</button>${(()=>{const dm=mine&&g.drew&&FCSEL.length===1;return dm?`<button class="fcpile go dropme" data-a="fcpdiscpile" ${pileMess(g.disc.length)} data-hodisc="1" aria-label="Discard the ${esc(fcName(FCSEL[0]))} here">${fcCardEl(top,{k})}<small>Discard here</small></button>`:`<button class="fcpile${canDraw&&top?' go':''}" data-a="fcptake" ${pileMess(g.disc.length)} ${mine&&g.drew?'data-hodisc="1"':''} ${canDraw&&top?'':'aria-disabled="true"'} aria-label="Take the ${esc(fcName(top))} from the discard pile${canDraw&&!top?'. The discard pile is empty':''}">${fcCardEl(top,{k})}<small>Discard</small>${canDraw&&!top?uxWhy('Empty'):''}</button>`})()}</div>`;
@@ -28181,6 +28214,13 @@ function pzCardEl(c,o={}){const tag=o.btn?'button':'span',attr=o.btn?` data-a="p
   const v=pzV(c);return `<${tag} class="${cls}" style="--pzc:${PZCOL[pzC(c)][1]}"${attr} aria-label="${pzName(c)}${o.sel?', picked':''}"><b${v>9?' class="ten"':''}>${v}</b><em>${v}</em></${tag}>`}
 const pzBackEl=()=>`<span class="htc pzc pzback" aria-hidden="true"></span>`;
 const pzGrpHtml=(cs,o={})=>`<div class="fcgrp${o.cls?' '+o.cls:''}"${o.attr||''}${o.pile!==undefined?` data-pile="${o.pile}"`:''}>${o.lab?`<small class="fcgl">${o.lab}</small>`:''}<div class="fcgc">${cs.map(c=>pzCardEl(c,{mini:o.mini,btn:o.btn,sel:o.sel&&o.sel.includes(c),cls:(o.got===c?'new':'')+(o.drag?' hodrag':'')})).join('')}</div>${o.x!==undefined?`<button class="fcgx" data-a="pzpunstage" data-i="${o.x}" aria-label="Take these cards back">✕</button>`:''}</div>`;
+/* step-by-step help: Phase 10 */
+function pzHelp(g,V,mine,self,top){if(!V||!helpOn(V)||!mine||g.phase!=='play'||g.pass)return '';
+  if(PZPEND)return helpBox(V,['Tap the player you want to skip (or <b>Never mind</b>)'],0);
+  const ph=`${ptLab(g.on[V.id])} (${esc(ptDesc(g.on[V.id]))})`;
+  const draw=`Draw: tap the deck${top&&!pzS(top)?`, or the ${esc(pzName(top))} on the discard pile`:''}`;
+  const mid=g.made[V.id]?'Add cards to any laid-down group if you can: tap a card, then a glowing group':`Lay down ${ph} if you can: ${self?'tap the cards for each part, then <b>🎉 Lay it down</b>':'tap <b>Lay it down</b> when it shows up'}`;
+  return helpBox(V,[draw,mid,'Discard: tap one card, then <b>Discard</b> (play a Skip to skip someone). That ends your turn.'],g.drew?1:0)}
 function pzPlayUI(){if(!pzRes()&&S.pzg&&S.pzg.r!==S.hr)S.hr=S.pzg.r;const X=PTX(),P=act(),g=pzG(),r=ptCur(),sc=P.map(ptTot);
   let out=`<div class="bar"><button class="back" data-a="go" data-s="players" aria-label="Back to players">‹</button><h1 class="num" aria-label="Hand ${r+1}">#${r+1}</h1><button class="btn sm undo rulesbtn" data-a="rules" aria-label="Quick guide">Rules</button></div>
   <div class="tabs hftabs nxtabs" role="list">${P.map((q,i)=>`<button class="tab" role="listitem" style="${pc(q.color)}" data-lp="ph:${q.id}" aria-pressed="${!!g&&g.phase==='play'&&g.turn===q.id}"><div class="tn">${botHead(q)}${esc(nm(q))}</div><div class="ts num">${sc[i]}</div><div class="tr num">${ptLab(g&&g.on?g.on[q.id]??ptOn(q,r):ptOn(q,r))}${g&&g.made&&g.made[q.id]?' ✓':''}</div></button>`).join('')}</div>`;
@@ -28195,6 +28235,7 @@ function pzPlayUI(){if(!pzRes()&&S.pzg&&S.pzg.r!==S.hr)S.hr=S.pzg.r;const X=PTX(
   else if(mine)status=g.made[V.id]?'<b>Add cards to any laid-down group, then discard.</b>':'<b>Lay down your phase if you can, then discard.</b>';
   else if(turnP)status=`${botHead(turnP)}<b>${esc(nm(turnP))}</b> is playing…`;
   out+=`<div class="hfmin htstat"><span>${status}</span><span>${esc(g.msg||'')}</span></div>`;
+  out+=pzHelp(g,V,mine,self,top);
   if(V)out+=`<div class="ohup"><span><b>You’re on ${ptLab(g.on[V.id])}${g.made[V.id]?' ✓':''}</b><br><small>${esc(ptDesc(g.on[V.id]))} · ${g.deck.length} in the draw pile</small></span></div>`;
   const canDraw=mine&&!g.drew&&!PZPEND&&!g.pass;
   const pzWhy=mine&&g.drew&&!PZPEND?'You already drew':'',pzSkT=canDraw&&top&&pzS(top)?'A Skip can’t be picked up':'',center=`<div class="fcpiles"><button class="fcpile${canDraw?' go':''}" data-a="pzpdeck" ${canDraw?'':'aria-disabled="true"'}${pzWhy?` title="${pzWhy}"`:''} aria-label="Draw from the deck${pzWhy?'. '+pzWhy:''}">${pzBackEl()}<small>Deck</small>${uxWhy(pzWhy)}</button>${(()=>{const dm=mine&&g.drew&&!PZPEND&&PZSEL.length===1;return dm?`<button class="fcpile go dropme" data-a="pzpdiscpile" ${pileMess(g.disc.length)} data-hodisc="1" aria-label="Discard the ${esc(pzName(PZSEL[0]))} here">${pzCardEl(top)}<small>${pzS(PZSEL[0])?'Play Skip here':'Discard here'}</small></button>`:`<button class="fcpile${canDraw&&top&&!pzS(top)?' go':''}" data-a="pzptake" ${pileMess(g.disc.length)} ${mine&&g.drew?'data-hodisc="1"':''} ${canDraw&&top&&!pzS(top)?'':'aria-disabled="true"'}${pzSkT?` title="${pzSkT}"`:''} aria-label="Take the ${esc(pzName(top))}${pzSkT?'. '+pzSkT:''}">${pzCardEl(top)}<small>Discard</small>${uxWhy(pzSkT)}</button>`})()}</div>`;
@@ -28451,6 +28492,13 @@ const hpGrpHtml=(cs,o={})=>`<div class="fcgrp${o.cls?' '+o.cls:''}"${o.attr||''}
 /* the card on top of a meld is never a wild: a clean book is topped with a red card, a dirty book with a black one */
 const hpTopCard=m=>{const N=hpNat(m.c),k=hpKind(m);if(!N.length)return m.c[m.c.length-1];const want=k==='clean'?N.filter(hpRed):k==='dirty'?N.filter(c=>!hpRed(c)):[];return want.length?want[want.length-1]:N[N.length-1]};
 const hpMeldShow=m=>{const t=hpTopCard(m),N=hpNat(m.c).filter(c=>c!==t),W=m.c.filter(c=>hpWild(c)&&c!==t);return W.concat(N,[t])};
+/* step-by-step help: Hand and Foot and Canasta */
+function hpHelp(g,V,mine,CA,down,top){if(!V||!helpOn(V)||!mine||g.phase!=='play')return '';
+  const draw=`Draw: tap the stock to draw ${CA?'1':'2'}${hpTakeOk(g,V.id)?`, or tap the discard pile to take all ${g.disc.length} cards (you have to meld the ${esc(hpName(top))} right away)`:''}`;
+  const disc='Discard: tap one card, then <b>Discard</b>. That ends your turn.';
+  if(g.drew&&g.need&&g.h[V.id].includes(g.need))return helpBox(V,[draw,`Meld the ${esc(hpName(g.need))} you picked up: tap it and 2 or more cards that go with it, then <b>Lay them down</b>`,disc],1,'You took the pile.');
+  const meld=down?'Lay down new melds or add to your side’s melds if you like: tap cards, then <b>Lay them down</b>':`Want to get down? Lay down melds worth at least ${hpMin(g,V.id)} points: tap cards, then <b>Lay them down</b>. Or skip this.`;
+  return helpBox(V,[draw,meld,disc],g.drew?1:0)}
 function hpPlayUI(){const CA=HPCA(),W=hpW();if(!hpRes()&&S.hpg&&S.hpg.r!==S.hr)S.hr=S.hpg.r;const X=HX(),P=act(),g=hpG(),r=hfCur(),sc=P.map(hfTot);
   let out=`<div class="bar"><button class="back" data-a="go" data-s="players" aria-label="Back to players">‹</button><h1 class="num" aria-label="Round ${r+1}">#${r+1}</h1><button class="btn sm undo rulesbtn" data-a="rules" aria-label="Quick guide">Rules</button></div>
   ${(()=>{const X0=HX(),k=P.length/2;if(X0.teams&&P.length>=4&&P.length%2===0){const G=[];for(let i=0;i<k;i++)G.push([P[i],P[i+k]]);return teamTabs(G,{on:q=>!!g&&g.phase==='play'&&g.turn===q.id,score:q=>fmtN(hfTot(q)),sub:q=>!CA&&g&&g.inF?(g.inF[q.id]?'foot':'hand'):''})}
@@ -28465,6 +28513,7 @@ function hpPlayUI(){const CA=HPCA(),W=hpW();if(!hpRes()&&S.hpg&&S.hpg.r!==S.hr)S
   else if(turnP)status=`${botHead(turnP)}<b>${esc(nm(turnP))}</b> is playing…`;
   out+=`<div class="hfmin htstat"><span>${status}</span><span>${esc(g.msg||'')}</span></div>`;
   if(V)out+=`<div class="ohup"><span><b>${down?'Your side is down':`First meld: ${hpMin(g,V.id)} points`} ${CA?(g.frozen?' · the pile is frozen':''):` · ${g.inF[V.id]?'playing your foot':`foot: ${g.ft[V.id].length} cards waiting`}`}</b><br><small>To go out: ${esc(hpNeedTxt())} · ${g.deck.length} in the stock</small></span></div>`;
+  out+=hpHelp(g,V,mine,CA,down,top);
   const canDraw=mine&&!g.drew,canTake=V&&hpTakeOk(g,V.id),dm=mine&&g.drew&&HPSEL.length===1;
   const hpWhy=mine&&g.drew?'You already drew':'',hpTW=mine&&!g.drew&&!canTake?(!top?'Empty':hpWild(top)||hp3(top)?'Can’t take it with this top card':HPCA()&&(g.frozen||!g.down[hpSide(g,V.id)])?'Frozen: you need a natural pair of it':'Only when you can meld the top card'):'',center=`<div class="fcpiles"><button class="fcpile${canDraw?' go':''}" data-a="hppdeck" ${canDraw?'':'aria-disabled="true"'}${hpWhy?` title="${hpWhy}"`:''} aria-label="Draw ${CA?1:2} from the stock${hpWhy?'. '+hpWhy:''}">${hpBackEl()}<small>Stock · ${g.deck.length}</small>${uxWhy(hpWhy)}</button>${dm?`<button class="fcpile go dropme" data-a="hppdiscpile" ${pileMess(g.disc.length)} data-hodisc="1" aria-label="Discard here">${hpCardEl(top)}<small>Discard here</small></button>`:`<button class="fcpile${canTake?' go':''}" data-a="hpptake" ${pileMess(g.disc.length)} ${mine&&g.drew?'data-hodisc="1"':''} ${canTake?'':'aria-disabled="true"'}${hpTW?` title="${hpTW}"`:''} aria-label="Take the discard pile${hpTW?'. '+hpTW:''}">${hpCardEl(top)}<small>${canTake?`Take ${g.disc.length}`:`${g.frozen?'Frozen':'Pile'} · ${g.disc.length}`}</small>${uxWhy(hpTW)}</button>`}</div>`;
   out+=ktTable({dealTag:S.game,dg:g,P,me:V?V.id:me?me.id:null,trick:[],faded:false,turn:g.phase==='play'?g.turn:null,won:g.out,dealer:!g.n?g.dealer:null,
@@ -28610,6 +28659,9 @@ function nrTick(){if(S.game!=='nerts'||!nrOn()||!S.started||S.finished||S.screen
 function nrCardEl(c,o={}){if(!c)return `<span class="htc nrc empty${o.cls?' '+o.cls:''}"${o.attr||''}></span>`;const r=c[0],own=act().find(p=>p.id===nrOwn(c));
   return `<span class="htc nrc${nrRed(c)?' red':''}${o.cls?' '+o.cls:''}" style="${own?pc(own.color):''}"${o.attr||''} aria-label="${nrName(c)}"><b${r==='T'?' class="ten"':''}>${r==='T'?'10':r}</b><i>${NRSU[c[1]]}</i><em>${NRSU[c[1]]}</em>${o.own?'<u class="nrown"></u>':''}</span>`}
 const nrBack=(pid,o={})=>{const own=act().find(p=>p.id===pid);return `<span class="htc nrc nrback${o.cls?' '+o.cls:''}" style="${own?pc(own.color):''}"${o.attr||''}></span>`};
+/* step-by-step help: Nerts (everyone plays at once) */
+function nrHelp(g,V,sel){if(!V||!helpOn(V)||g.phase!=='play')return '';
+  return helpBox(V,['Tap a card to pick it up: your Nerts card, the top flipped card, or a card in a work pile','Tap where it goes: a glowing center pile (aces start new ones), or a work pile (counting down, colors alternating)','No moves? Tap the stock to flip 3 cards. Still nothing? Tap <b>I’m stuck</b>'],sel.length?1:0,'Everyone plays at once. Race to empty your Nerts pile!')}
 function nrPlayUI(){if(!nrRes()&&S.nrg&&S.nrg.r!==S.hr)S.hr=S.nrg.r;const X=NX(),P=act(),gReal=nrG(),r=nxCur();
   let out=`<div class="bar"><button class="back" data-a="go" data-s="players" aria-label="Back to players">‹</button><h1 class="num" aria-label="Hand ${r+1}">#${r+1}</h1><button class="btn sm undo rulesbtn" data-a="rules" aria-label="Quick guide">Rules</button></div>
   <div class="tabs hftabs nxtabs" role="list">${P.map(q=>{const m=gReal&&gReal.me&&gReal.me[q.id];return `<button class="tab" role="listitem" style="${pc(q.color)}" data-lp="ph:${q.id}"><div class="tn">${botHead(q)}${esc(nm(q))}</div><div class="ts num">${nxTot(q)}</div><div class="tr num">${m?`Nerts ${m.n.length}`:''}</div></button>`}).join('')}</div>`;
@@ -28625,7 +28677,7 @@ function nrPlayUI(){if(!nrRes()&&S.nrg&&S.nrg.r!==S.hr)S.hr=S.nrg.r;const X=NX()
     out+=`<div class="panel htsum">${P.map(q=>{const R=(q.nt||[])[r]||{},v=nxHandTot(q,r);return `<div class="srow" style="${pc(q.color)}"><span class="rlab"><i class="dot"></i> <b>${esc(nm(q))}</b><br><small>${R.call?'called Nerts! · ':''}${R.c||0} in the center · ${R.n||0} left in Nerts</small></span><span class="num"><b>${v>0?'+':''}${v}</b> · ${nxTot(q)}</span></div>`}).join('')}</div>`;
     const tied=(()=>{const s=P.map(nxTot).sort((a,b)=>b-a);return s.length>1&&s[0]===s[1]})(),over=X.end==='points'?nxReached()&&!tied:X.end==='hands'?r>=X.hands-1:false;
     out+=`<div class="actions"><div class="in">${over?(nrRes()?`<button class="btn primary" data-a="finish">Finish &amp; reveal scores</button>`:`<span class="rlab">Game over! Waiting for the host to reveal…</span>`):nrRes()?`<button class="btn sm" data-a="finish">End game</button><button class="btn primary" data-a="nrpdeal">Deal hand ${r+2} ›</button>`:`<span class="rlab">Waiting for the host to deal…</span>`}</div></div>`}
-  else if(mine){const m=mine,isSel=(t,i,k)=>NRSEL&&NRSEL.t===t&&(t!=='w'||NRSEL.i===i&&k>=NRSEL.k);
+  else if(mine){const m=mine,isSel=(t,i,k)=>NRSEL&&NRSEL.t===t&&(t!=='w'||NRSEL.i===i&&k>=NRSEL.k);out+=nrHelp(g,V,sel);
     const nt=nrTop(m.n);
     out+=`<div class="nrpl${cd>0?' wait':''}" style="${pc(V.color)}">
       <div class="nrtop">
@@ -28862,6 +28914,17 @@ function tqTick(){if(S.game!=='tripoley'||!tqOn()||!S.started||S.finished||S.scr
       return later((left+60)/(window.__htfast?.15:1),g2=>{if(!g2.need||Date.now()<g2.wt+g2.wd-50)return false;tqTimeUp(g2)})}const q=act().find(p=>p.id===g.lead);if(q&&q.bot)later(900,g2=>{if(g2.lead!==q.id)return false;tqBotLead(g2,q)})}}
 function tqCardEl(c,o={}){const tag=o.btn?'button':'span',attr=o.btn?` data-a="tqpcard" data-c="${c}"`:'';const r=c[0];
   return `<${tag} class="htc${o.mini?' mini':''}${tqRed(c)?' red':''}${o.cls?' '+o.cls:''}"${attr} aria-label="${tqName(c)}"><b${r==='T'?' class="ten"':''}>${r==='T'?'10':r}</b><i>${HTSU[c[1]]||c[1]}</i><em>${HTSU[c[1]]||c[1]}</em></${tag}>`}
+/* step-by-step help: Tripoley */
+function tqHelp(g,V,mine){if(!V||!helpOn(V)||!(g.h[V.id]||[]).length&&g.phase!=='aces')return '';const ph=g.phase;
+  if(ph==='aces')return mine?helpBox(V,[g.ac.stage==='dealer'?'Tap the aces you want to open for betting, and set the buy-in with − and +':'Tap the aces you want to buy in on',g.ac.stage==='dealer'?'Tap <b>Open them (you buy in)</b>, or <b>No ace bets</b>':'Tap <b>Done</b>'],0,'Ace bets'):'';
+  if(ph==='dead')return mine?helpBox(V,[g.dh.stage==='dealer'?'Tap <b>Swap for the dead hand</b>, or <b>Keep my hand</b>':'Tap a bid for the dead hand, or <b>Pass</b>'],0,'Dead hand'):'';
+  const st=['Pay cards: whoever holds a pay card collects from its pot (the app does it)','Poker: pick your best 5 cards, then check, bet, call, raise or fold','Play it out: lead the lowest card of a suit; whoever has the next card up plays it. First one out takes the Kitty'];
+  if(ph==='poker'){const k=g.pk||{},locked=k.five&&k.five[V.id],fold=k.fold&&k.fold[V.id];if(fold)return '';
+    if(!locked&&TQPICK.length<5)return helpBox(V,st,1,`Tap the 5 cards you’re playing (${TQPICK.length}/5)${mine?', then bet':''}.`);
+    return mine?helpBox(V,st,1,'Your bet: tap Check or Bet, or Call, Raise or Fold.'):''}
+  if(ph==='play'){if(g.lead===V.id)return helpBox(V,st,2,'Your lead: tap the lowest card of a suit (the glowing ones).');
+    if(!g.lead&&g.need)return helpBox(V,st,2,'Have the next card up? Tap it before time runs out.')}
+  return ''}
 function tqPlayUI(){if(!tqRes()&&S.tqg&&S.tqg.r!==S.hr)S.hr=S.tqg.r;/* hr isn't synced: guests follow the host's hand */const X=TPX(),P=act(),g=tqG(),r=tpCur(),ST=tpState(),h=ST.hands[r]||{pens:{}};
   let out=`<div class="bar"><button class="back" data-a="go" data-s="players" aria-label="Back to players">‹</button><h1 class="num" aria-label="Hand ${r+1}">#${r+1}</h1><button class="btn sm undo rulesbtn" data-a="rules" aria-label="Quick guide">Rules</button></div>
   <div class="tabs hftabs nxtabs" role="list">${P.map(q=>`<button class="tab" role="listitem" style="${pc(q.color)}" data-lp="ph:${q.id}" aria-pressed="${!!g&&tqActor(g)===q.id}"><div class="tn">${botHead(q)}${esc(nm(q))}</div><div class="ts num">${ST.bal[q.id]}</div><div class="tr num">${g&&(g.outp||[]).includes(q.id)?'out of chips':'chips'}</div></button>`).join('')}</div>`;
@@ -28876,6 +28939,7 @@ function tqPlayUI(){if(!tqRes()&&S.tqg&&S.tqg.r!==S.hr)S.hr=S.tqg.r;/* hr isn't 
   else if(ph==='pay')status='<b>1 · Pay cards</b>';else if(ph==='poker')status=mine?'<b>2 · Poker: your bet.</b>':`<b>2 · Poker:</b> ${botHead(act_)}${esc(nm(act_))} is betting…`;else if(ph==='pokerdone')status='<b>2 · Poker: showdown</b>';
   else if(ph==='play')status=g.lead?(mine?'<b>3 · Your lead.</b> Tap the lowest card of a suit.':`<b>3 · Play it out:</b> ${botHead(act_)}${esc(nm(act_))} is leading…`):`<b>3 · Next card up!</b> Have the next ${esc(TQSN[tqSu(nrTop(g.run))].replace(/s$/,''))}? Tap it before time runs out.`;else status=`<b>Hand ${r+1} is over.</b>`;
   out+=`<div class="hfmin htstat"><span>${status}</span><span>${esc(g.msg||'')}</span></div>`;
+  out+=tqHelp(g,V,mine);
   const tw=ph==='play'&&!g.lead&&g.need?Math.max(0,g.wt+g.wd-Date.now()):0;
   const center=g.run.length?`${tw?`<div class="tqtimer" style="--d:${g.wd}ms;--o:${-(g.wd-tw)}ms"><i></i></div>`:''}<div class="tqrun">${g.run.slice(-5).map((c,i,a)=>tqCardEl(c,{cls:i===a.length-1?'new':''})).join('')}</div>`:`<small class="rlab">${ph==='play'?'Waiting for the lead…':'Dead hand · '+g.dead.length+' cards'}</small>`;
   out+=ktTable({dealTag:'tripoley',dg:{...g,n:g.n},P:P.filter(q=>g.ps.includes(q.id)),me:V?V.id:null,trick:[],faded:false,turn:tqActor(g),won:ph==='done'?tpH(r).out:null,dealer:g.dealer,
@@ -31365,6 +31429,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='96e087';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='1743c1';</script>
 </body>
 </html>
