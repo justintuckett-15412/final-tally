@@ -91,10 +91,11 @@ function startHost(){if(hub&&hub.role==='host')return hub;stop();const st=Store(
       await peer.pc.setRemoteDescription({type:'answer',sdp:d.sdp});await addCands(peer.pc,d.sdp);hub.pending=null;hub.last=peer;
       return new Promise((res,rej)=>{const t=setTimeout(async()=>{const e=new Error('The phones couldn’t reach each other. Make sure the other phone is on this phone’s hotspot (Wi-Fi on), then try again.');e.info=await iceInfo(peer.pc);rej(e)},25000);peer.onopen=()=>{clearTimeout(t);res()}})}};
   function wirePeer(peer){const {pc,dc}=peer;
-    dc.onopen=()=>{peer.open=true;peers.add(peer);(peer.q||[]).forEach(j=>{try{dc.send(j)}catch(x){}});peer.q=[];peer.onopen&&peer.onopen();ping();vHostPeer(peer)};
-    const gone=()=>{if(!peers.has(peer))return;peers.delete(peer);peer.open=false;vHostGone(peer);peer.subs.forEach(u=>{try{u()}catch(e){}});peer.subs.clear();ping('lost')};
+    dc.onopen=()=>{clearInterval(peer.ka);peer.ka=setInterval(()=>{if(dc.readyState==='open')try{dc.send(KA)}catch(x){}},KAMS);peer.open=true;peers.add(peer);(peer.q||[]).forEach(j=>{try{dc.send(j)}catch(x){}});peer.q=[];peer.onopen&&peer.onopen();ping();vHostPeer(peer)};
+    const gone=()=>{clearInterval(peer.ka);if(!peers.has(peer))return;peers.delete(peer);peer.open=false;vHostGone(peer);peer.subs.forEach(u=>{try{u()}catch(e){}});peer.subs.clear();ping('lost')};
     dc.onclose=gone;pc.onconnectionstatechange=()=>{const st=pc.connectionState;clearTimeout(peer.grace);if(st==='failed'||st==='closed')gone();else if(st==='disconnected')peer.grace=setTimeout(()=>{if(pc.connectionState!=='connected')gone()},GRACE)};
     dc.onmessage=async e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}const send=o=>{const j=JSON.stringify(o);try{if(dc.readyState==='open')dc.send(j);else (peer.q||(peer.q=[])).push(j)}catch(x){}};
+      if(m.t==='ka')return;
       if(m.t==='hi'){peer.client=m.id;send({t:'hi',id:me,code:st.code()});return}
       if(m.t==='rtc'||m.t==='ice'){peer.rtc&&peer.rtc(m);return}
       if(m.t==='vme'){vMeta(m.s,m.v,peer);return}
@@ -118,8 +119,9 @@ async function joinWith(text){const d=await unpack(text);if(d.type!=='offer')thr
     del:p=>call('del',[p]),list:p=>call('list',[p]),watchDoc:(p,cb)=>sub(p,cb,true),watch:(p,cb)=>sub(p,cb,false)};
   g.link=makeLink(fb,{local:true});g.code=()=>call('code',[]);
   g.connected=new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('Couldn’t reach the host phone. Make sure this phone is on the host’s hotspot, then scan again.')),60000);
-    pc.ondatachannel=e=>{dc=e.channel;let tries=0;const hello=()=>{g.open=true;if(g.hostCode!==undefined||tries++>20)return;try{g.send({t:'hi',id:me})}catch(x){}setTimeout(hello,700)};dc.onopen=()=>{if(!g.open)hello()};if(dc.readyState==='open'&&!g.open)hello();
+    pc.ondatachannel=e=>{dc=e.channel;let tries=0;const hello=()=>{g.open=true;if(g.hostCode!==undefined||tries++>20)return;try{g.send({t:'hi',id:me})}catch(x){}setTimeout(hello,700)};dc.onopen=()=>{if(!g.open)hello();clearInterval(g.ka);g.ka=setInterval(()=>{if(dc.readyState==='open')try{dc.send(KA)}catch(x){}},KAMS)};if(dc.readyState==='open'){clearInterval(g.ka);g.ka=setInterval(()=>{if(dc.readyState==='open')try{dc.send(KA)}catch(x){}},KAMS)}if(dc.readyState==='open'&&!g.open)hello();
       dc.onmessage=e2=>{let m;try{m=JSON.parse(e2.data)}catch(x){return}
+        if(m.t==='ka')return;
         if(m.t==='hi'){clearTimeout(t);if(g.hostCode===undefined){g.hostCode=m.code;res(m.code);vGuestWire(g,pc)}return}
         if(m.t==='rtc'||m.t==='ice'){g.rtc&&g.rtc(m);return}
         if(m.t==='vmap'){V.who=m.m||{};vEmit();return}
@@ -133,7 +135,7 @@ async function joinWith(text){const d=await unpack(text);if(d.type!=='offer')thr
 
 function stop(){vStop(true);if(!hub)return;try{if(hub.role==='host')hub.peers.forEach(p=>{try{p.pc.close()}catch(e){}});else hub.pc.close()}catch(e){}if(hub.pending)try{hub.pending.pc.close()}catch(e){}hub=null}
 /* how long a phone may be away (switched apps, screen off) before it counts as gone; the browser itself gives up after about 30 seconds of silence */
-const GRACE=60000;
+const GRACE=60000,KA='{"t":"ka"}',KAMS=4000;
 const ping=why=>{try{window.lanPing&&window.lanPing(why)}catch(e){}};
 
 /* ---------------- voice chat over the same link ----------------

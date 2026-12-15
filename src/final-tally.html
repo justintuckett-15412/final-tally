@@ -501,7 +501,8 @@ dl.glossary{margin:6px 0 0;display:grid;gap:8px}dl.glossary dt{font-weight:700}d
 .dashrow{padding:8px 0;border-bottom:1px solid var(--line)}.dashrow:last-of-type{border-bottom:0}.dname{display:flex;align-items:center;gap:8px}.dname .dot{width:12px;height:12px;border-radius:50%;background:var(--pc)}
 .dashrow .dash{margin-top:2px}.dashbtn{padding:6px 8px!important;min-width:0}.bar:has(.dashbtn){gap:8px}.dashbtn+.lkbtn{margin-left:6px}
 .essum h3{margin:0 0 8px}.essum .essr small{opacity:.8}
-.lkdrop{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:12px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,#e8a33a 22%,var(--surface));border:1.5px solid #e8a33a;font-size:.9em}.lanok{margin:0 0 6px;font-weight:700;color:#1f7a3a}
+.lkdrop{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:12px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,#e8a33a 22%,var(--surface));border:1.5px solid #e8a33a;font-size:.9em}.lanlost{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:250;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:#fff3e0;border:2px solid #e07a1e;color:#5a2a00;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.lanok{margin:0 0 6px;font-weight:700;color:#1f7a3a}
 #lanfront{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:8px;width:72px;height:96px;object-fit:cover;border-radius:10px;border:2px solid var(--accent);transform:scaleX(-1);z-index:300;pointer-events:none;background:#000}
 .lkopen{display:grid;gap:8px;padding:12px;margin-bottom:10px;border-left:5px solid var(--accent)}
 .lkrejlast{margin-top:10px}
@@ -4413,7 +4414,7 @@ function lanSheet(){if(!LANUI)return '';const U=LANUI,host=U.mode==='host',n=lan
   if(U.step==='busy')body=`${waitLoader(U.msg||'Getting ready…')}`;
   else if(U.step==='err')body=`<p><b>${esc(U.msg)}</b></p><p class="rlab">${host?'Check that the other phone has Wi-Fi on and is joined to this phone’s hotspot.':'Check that Wi-Fi is on and this phone is joined to the host phone’s hotspot.'}</p>${/Android/.test(navigator.userAgent)?'<p class="rlab"><b>Android phones:</b> the browser needs permission to reach phones on Wi-Fi. Go to Settings → Apps → Chrome → Permissions → <b>Nearby devices</b> → Allow. Then try again. (If the other phone is Android, do the same there.)</p>':'<p class="rlab">If the other phone is Android, its browser needs <b>Nearby devices</b> allowed: Settings → Apps → Chrome → Permissions.</p>'}${net}${U.diag?`<p class="hint lanaddr">${esc(U.diag)}</p>`:''}
     <div class="sheet-btns"><button class="btn" data-a="lanx">Close</button><button class="btn primary" data-a="${host?'lanadd':'lanjoin'}">Try again</button></div>`;
-  else if(U.step==='show')body=`${LANADDED?`<p class="lanok">✅ ${LANADDED} phone${LANADDED===1?'':'s'} connected. Next phone:</p>`:''}<p class="rlab"><b>Lay this phone face-up.</b> On the other phone: <b>📱 Join</b> → <b>✈️ Join without internet</b>, then hold it over this screen to read the code.</p>${U.qr}
+  else if(U.step==='show')body=`${LANREJOIN&&!LANADDED?'<p class="lanok" style="color:#b4361e">A phone dropped out. Lay this phone face-up so it can rejoin: it goes back into its own seat.</p>':''}${LANADDED?`<p class="lanok">✅ ${LANADDED} phone${LANADDED===1?'':'s'} connected. Next phone:</p>`:''}<p class="rlab"><b>Lay this phone face-up.</b> On the other phone: <b>📱 Join</b> → <b>✈️ Join without internet</b>, then hold it over this screen to read the code.</p>${U.qr}
     <p class="rlab"><b>Then flip that phone over</b> and hold its code above this phone’s top edge${U.front===false?'':', where the front camera is watching. This phone connects by itself'}.</p>${U.front===false?'<p class="hint"><b>The front camera isn’t available.</b> Tap <b>Scan their code</b> when their code shows.</p>':''}
     ${U.noAddr?'<p class="hint"><b>This phone has no Wi-Fi address yet.</b> Turn on its hotspot first, then tap Try again.</p>':''}
     ${net}<div class="sheet-btns"><button class="btn${LANADDED?' primary':''}" data-a="lanx">${LANADDED?'Done':'Cancel'}</button><button class="btn" data-a="lanscan">Scan their code</button></div>`;
@@ -4426,7 +4427,10 @@ function lanBootCheck(){if(!S.lk||!S.lk.lan)return false;if(window.FTLAN&&FTLAN.
   if(lkHost()){delete S.lk;save();toast('The offline link ended when the app restarted. Host again to relink the phones.')}
   else lkClear('Lost the offline link. Ask the host to add this phone again.');return true}
 window.lanReady=()=>{if(lanBootCheck())render();else render()};
-window.lanPing=why=>{if(why==='lost'){if(lkGuest()&&lanOn()){LANLOST=true;vibe([60,60,60]);toast('Lost the host phone. Keep this app open near them, and ask the host to add you again.')}else if(lkHost()&&lanOn())toast('A phone disconnected. Tap 📱 then Add a phone to reconnect it.')}render()};
+window.lanPing=why=>{if(why==='lost'){if(lkGuest()&&lanOn()){LANLOST=true;vibe([60,60,60])}else if(lkHost()&&lanOn()){vibe([40,40]);/* one-step rejoin: put this phone's pairing code up right away */if(!LANUI){LANADDED=0;LANREJOIN=true;lanAdd()}else toast('A phone dropped out. When you’re done here, tap 📱 then Add a phone.')}}render()};
+let LANREJOIN=false;
+/* a phone that lost the host sees this on every screen */
+function lanLostBar(){if(LANUI)return '';if(S.screen!=='home'&&lkDropped())return `<div class="lanlost" role="alert"><span>⚠️ This phone may have dropped out.</span><button class="btn sm primary" data-a="lkrejoin">🔄 Rejoin</button></div>`;if(!(LANLOST&&lkGuest()&&lanOn()))return '';return `<div class="lanlost" role="alert"><span>⚠️ Lost the host phone.</span><button class="btn sm primary" data-a="lanjoin">✈️ Rejoin</button></div>`}
 
 /* ---------- family sync (installed app only: window.FTSYNC comes from sync.js) ---------- */
 let SYNCMSG='',SYNCBUSY=false,SYNCPRE='',SYNCLEAVE=false,FTPEND=false;
@@ -30194,7 +30198,7 @@ function winMoment0(){
 }
 /* ---------- keep the screen awake while a game is open ---------- */
 let WL=null,WLBUSY=false;
-const needWake=()=>SET.awake!==false&&!!S.started&&['score','live','reveal','lobby','players','rules','results'].includes(S.screen);
+const needWake=()=>SET.awake!==false&&(!!S.lk||!!S.started&&['score','live','reveal','lobby','players','rules','results'].includes(S.screen));
 async function wake(want){if(WLBUSY)return;WLBUSY=true;try{
   if(want&&!WL&&navigator.wakeLock&&document.visibilityState==='visible'){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}
   else if(!want&&WL){const w=WL;WL=null;await w.release()}}catch(e){}WLBUSY=false}
@@ -30454,6 +30458,7 @@ function render0(){
   try{rgFx()}catch(e){}
   try{qpScrollFx()}catch(e){}
   try{if(!document.querySelector('#app .lkbar')&&!document.querySelector('#app .rxfab'))RXLIVE=[];rxFx()}catch(e){}   try{if(!document.querySelector('#app .lkbar'))CHOPEN=false;chFx()}catch(e){}try{cnFx()}catch(e){}try{tsFx()}catch(e){}try{cykFx()}catch(e){}try{bdFx()}catch(e){}try{rcFx()}catch(e){}
+  {const lb=lanLostBar();if(lb)document.getElementById('app').insertAdjacentHTML('beforeend',lb)}
   if(LANUI)document.getElementById('app').insertAdjacentHTML('beforeend',lanSheet());else if(LKCHOOSE)document.getElementById('app').insertAdjacentHTML('beforeend',lkChooseSheet());else if(luInvite())document.getElementById('app').insertAdjacentHTML('beforeend',luInviteSheet());else if(glHold())document.getElementById('app').insertAdjacentHTML('beforeend',glReadySheet());else if(glLastShow())document.getElementById('app').insertAdjacentHTML('beforeend',glLastSheet());else if(glResShow())document.getElementById('app').insertAdjacentHTML('beforeend',glResSheet());
   if(S.lk&&lkHost()&&!S.started&&!S.demo&&['map','players'].includes(S.screen)){const bar=document.querySelector('#app .bar');if(bar&&!document.querySelector('.lustrip'))bar.insertAdjacentHTML('afterend',luStrip())}
   if(WARN&&!document.getElementById('warn-h'))document.getElementById('app').insertAdjacentHTML('beforeend',`<div class="sheet-bg"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="warn-h"><h2 id="warn-h">Before the reveal</h2><p class="rlab">A few things look unfinished:</p><ul>${WARN.map(w=>`<li>${w}</li>`).join('')}</ul>
@@ -31500,7 +31505,7 @@ document.addEventListener('click',e=>{
     case 'lanadd':LANADDED=0;lanAdd();return;
     case 'lanscan':lanHostScan();return;
     case 'lancamx':lanCam(false);if(LANUI&&LANUI.mode==='guest'){try{FTLAN.stop()}catch(e){}}LANUI=null;break;
-    case 'lanx':lanCam(false);lanFrontOff();LANADDED=0;if(LANUI&&LANUI.mode==='guest'&&!S.lk){try{FTLAN.stop()}catch(e){}}if(LANUI&&LANUI.mode==='host'&&FTLAN.hub&&FTLAN.hub.pending){try{FTLAN.hub.pending.pc.close()}catch(e){}FTLAN.hub.pending=null}LANUI=null;break;
+    case 'lanx':lanCam(false);lanFrontOff();LANADDED=0;LANREJOIN=false;if(LANUI&&LANUI.mode==='guest'&&!S.lk){try{FTLAN.stop()}catch(e){}}if(LANUI&&LANUI.mode==='host'&&FTLAN.hub&&FTLAN.hub.pending){try{FTLAN.hub.pending.pc.close()}catch(e){}FTLAN.hub.pending=null}LANUI=null;break;
     case 'lkhost':try{lkHostStart(k)}catch(e){}return;
     case 'lkpick':lkPick(k||null);return;
     case 'lkfree':lkFree(k);return;
