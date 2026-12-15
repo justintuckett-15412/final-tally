@@ -74,6 +74,10 @@ export function startSync(fb){
       const f=await withTimeout(fb.get(['families',code]),15000,'Couldn’t reach the database. Try again in a moment.');
       if(!f)throw new Error('No family uses that code. Check it and try again.');
       fid=code;RAW.set(FK,fid);RAW.set(JK,'1');meta={};saveMeta();RAW.remove(DK);await connect()},
+    /* open linked games, so family phones can join with one tap (lives under the family's own folder: no rules change) */
+    openSet(code,info){if(!fid||!navigator.onLine)return Promise.resolve();return fb.set(['families',fid,'open',String(code)],{...info,code:String(code),at:Date.now(),dev:window.FTLINK&&window.FTLINK.dev?window.FTLINK.dev():''}).catch(()=>{})},
+    openDel(code){if(!fid)return Promise.resolve();return fb.del(['families',fid,'open',String(code)]).catch(()=>{})},
+    openWatch(cb){if(!fid)return ()=>{};try{return fb.watch(['families',fid,'open'],(ch,first,all)=>cb((all||[]).map(d=>d.data).filter(Boolean)),()=>cb([]))}catch(e){return ()=>{}}},
     leave(){disconnect();fid='';RAW.remove(FK);RAW.remove(DK);RAW.remove(JK);meta={};saveMeta();state='off';err='';try{window.FTHIST&&window.FTHIST.detach()}catch(e){}ping()}};
   window.FTLINK=window.FTLINK_NET=makeLink(fb);
   try{window.lkBoot&&window.lkBoot()}catch(e){}
