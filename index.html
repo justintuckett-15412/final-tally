@@ -3921,13 +3921,19 @@ function finalSound(){
 /* ---------- settings screen ---------- */
 /* offline: how much of the app is saved on this device (asked of the service worker) */
 let OFST=null;
-function ofAsk(t){try{const c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(!c){OFST={none:1};return false}c.postMessage({t:t||'ofst'});return true}catch(e){OFST={none:1};return false}}
+/* ask the installed offline helper. iPhones sometimes don't report it as "in control" right after the app opens (Dec 15: Allison's iPhone said "Offline isn't set up"),
+   so talk to the installed one directly; only say it isn't set up when nothing is installed at all. */
+let OFREG=null;
+function ofAsk(t){try{const sw=navigator.serviceWorker;if(!sw){OFST={none:1};return false}const c=sw.controller||(OFREG&&(OFREG.active||OFREG.waiting||OFREG.installing));
+  if(c){c.postMessage({t:t||'ofst'});return true}
+  sw.getRegistration().then(r=>{OFREG=r||null;const w=r&&(r.active||r.waiting||r.installing);if(w){w.postMessage({t:t||'ofst'});if(OFST&&OFST.none){OFST=null}}else{OFST={none:1,at:Date.now()};if(S.screen==='settings')render()}}).catch(()=>{OFST={none:1,at:Date.now()}});
+  if(!OFST||!OFST.total)OFST={busy:0,checking:1};return true}catch(e){OFST={none:1};return false}}
 try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.t!=='ofst')return;OFST=Object.assign({},d,{at:Date.now()});if((S.screen==='settings'||S.screen==='home')&&!document.querySelector('input:focus'))render()});navigator.serviceWorker&&navigator.serviceWorker.ready.then(()=>setTimeout(()=>ofAsk(),2500))}catch(e){}
 /* short offline status for the bottom of the home screen; tap it for the details in Settings */
-function ofShort(){if(!OFST||(!OFST.busy&&Date.now()-(OFST.at||0)>4000&&!OFST.none))setTimeout(()=>ofAsk(),0);const O=OFST||{};if(O.none||!O.total)return '';const pct=Math.floor(O.have/O.total*100);
+function ofShort(){if(!OFST||(!OFST.busy&&Date.now()-(OFST.at||0)>4000))setTimeout(()=>ofAsk(),0);const O=OFST||{};if(O.none||!O.total)return '';const pct=Math.floor(O.have/O.total*100);
   return `<button class="link-btn" data-a="opensettings">${O.have>=O.total?'✈️ Offline ready ✓':O.busy?`✈️ Downloading ${pct}%`:`✈️ ${pct}% saved offline`}</button>`}
-function offlineSec(){if(!OFST||(!OFST.busy&&Date.now()-(OFST.at||0)>4000&&!OFST.none))setTimeout(()=>ofAsk(),0);const O=OFST||{},pct=O.total?Math.floor(O.have/O.total*100):0,ready=O.total&&O.have>=O.total;
-  const body=O.none?`<div class="rtext"><b>Offline isn’t set up here</b><div class="rlab">Open the app from its home-screen icon (or the website) with internet once, then come back here.</div></div>`
+function offlineSec(){if(!OFST||(!OFST.busy&&Date.now()-(OFST.at||0)>4000))setTimeout(()=>ofAsk(),0);const O=OFST||{},pct=O.total?Math.floor(O.have/O.total*100):0,ready=O.total&&O.have>=O.total;
+  const body=O.none?`<div class="rtext"><b>Offline isn’t set up here yet</b><div class="rlab">With internet, tap <b>Set up offline now</b>. It downloads everything this phone needs to play without a connection.</div></div><button class="btn primary" data-a="ofsetup">Set up offline now</button>`
     :!O.total?`<div class="rtext"><b>Checking…</b></div>`
     :`<div class="rtext"><b>${ready?'Offline ready ✓':O.busy?`Downloading… ${pct}%`:`${pct}% saved for offline`}</b><div class="rlab">${ready?'Every game, picture and sound is saved on this device. You can play with no internet.':`${O.have} of ${O.total} files saved.${O.fail?` ${O.fail} couldn’t download; check the internet and try again.`:' The rest are mostly win and lose pictures for the reveal.'}`}</div>
       <div class="ofbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>${ready||O.busy?'':`<button class="btn sm primary" data-a="offill">Download everything now</button>`}`;
@@ -30866,6 +30872,7 @@ document.addEventListener('click',e=>{
     case 'revfast':{SET.revFast=!SET.revFast;saveSet();b.classList.toggle('primary',!!SET.revFast);b.setAttribute('aria-pressed',String(!!SET.revFast));const l=document.getElementById('rv-list');if(l)l.classList.toggle('fast',!!SET.revFast);toast(SET.revFast?'Reveal at double speed.':'Reveal at normal speed.');return}
     case 'revpause':REVPAUSE=!REVPAUSE;if(!REVPAUSE&&REV&&REV.phase==='shown'){clearTimeout(AUTOT);AUTOT=setTimeout(revAdvance,500)}if(REVPAUSE){clearTimeout(AUTOT);AUTOT=null}
       {const bt=b;bt.textContent=REVPAUSE?'▶ Play':'❚❚ Pause'}return;
+    case 'ofsetup':{try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();navigator.serviceWorker.register('sw.js').then(r=>{OFREG=r;OFST={busy:1,checking:1};render();const go=()=>{const w=r.active||r.waiting||r.installing;if(w&&w.state==='activated'){w.postMessage({t:'offill'})}else setTimeout(go,1500)};go()}).catch(()=>toast('Couldn’t set up offline. Check the internet and try again.'))}catch(e){toast('This browser can’t save the app for offline.')}break}
     case 'offill':{try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}if(ofAsk('offill'))OFST=Object.assign({},OFST,{busy:1});break}
     case 'opensettings':SETBACK=S.screen==='settings'?SETBACK:S.screen;S.screen='settings';window.scrollTo(0,0);break;
     case 'setback':S.screen=SETBACK||'home';window.scrollTo(0,0);break;
@@ -31684,6 +31691,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='032518';window.FT_VER='3.624';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='e20ce8';window.FT_VER='3.625';</script>
 </body>
 </html>
