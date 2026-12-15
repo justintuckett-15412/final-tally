@@ -3437,8 +3437,20 @@ function home(){
     <p class="hint">${BKMSG?esc(BKMSG)+' ':''}${(()=>{const l=bkLast();if(!l)return 'No backup yet. Save one to your phone or computer now and then.';const d=Math.floor((Date.now()-new Date(l))/864e5);return `Last backup: ${d<1?'today':d===1?'yesterday':d+' days ago'}.`})()}</p></div>
   <div class="soon"><img src="art/more-games.png" alt="" width="900" height="494"><p>More games will be added here.</p></div>
   <button class="btn wide stats-btn" data-a="shareapp">📲 Share the app <span class="pill">QR code</span></button>
-  <p class="hint appver">Version ${esc(window.FT_BUILD||'dev')} · <button class="link-btn" data-a="appupdate" ${UPDBUSY?'disabled':''}>${UPDBUSY?esc(UPDBUSY):'Check for updates'}</button></p>${shareSheet()}`;
+  <p class="hint appver">Version ${esc(window.FT_VER||window.FT_BUILD||'dev')} · ${ofShort()} · <button class="link-btn" data-a="appupdate" ${UPDBUSY?'disabled':''}>${UPDBUSY?esc(UPDBUSY):'Check for updates'}</button></p>${shareSheet()}`;
 }
+/* background update checks (Dec 15): while the app is open and online, look for a new version every 15 minutes and when the app comes back to the front.
+   A new version downloads quietly; the page only restarts into it on the home screen, never mid-game. */
+let UPDCHK=0;
+function updCheck(force){try{if(!('serviceWorker' in navigator)||!navigator.onLine||document.hidden||S.demo)return;if(!force&&Date.now()-UPDCHK<15*60e3)return;UPDCHK=Date.now();
+  navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})}catch(e){}}
+setInterval(()=>updCheck(),60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck()});addEventListener('online',()=>updCheck());
+let UPDPEND=false;
+async function updSeen(){try{if(UPDPEND||!window.FT_BUILD||!('caches' in window))return;const ks=(await caches.keys()).filter(k=>k.startsWith('ft-'));if(!ks.length||ks.some(k=>k.startsWith('ft-'+FT_BUILD)))return;
+  UPDPEND=true;if(S.screen!=='home')toast('An update downloaded. It installs the next time you’re on the home screen.')}catch(e){}}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('controllerchange',()=>setTimeout(updSeen,500));
+/* install it only when it can't interrupt anything: on the home screen, not typing, no sheet open, not mid linked game */
+setInterval(()=>{try{if(!UPDPEND){updSeen();return}if(S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')&&!(S.lk&&S.started&&!S.finished))location.reload()}catch(e){}},3000);
 /* manual update check: ask the browser to fetch the newest version now, then restart into it */
 let UPDBUSY='';
 async function appUpdate(){if(!('serviceWorker' in navigator)){location.reload();return}UPDBUSY='Checking\u2026';render();
@@ -3902,6 +3914,9 @@ function finalSound(){
 let OFST=null;
 function ofAsk(t){try{const c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(!c){OFST={none:1};return false}c.postMessage({t:t||'ofst'});return true}catch(e){OFST={none:1};return false}}
 try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.t!=='ofst')return;OFST=Object.assign({},d,{at:Date.now()});if((S.screen==='settings'||S.screen==='home')&&!document.querySelector('input:focus'))render()});navigator.serviceWorker&&navigator.serviceWorker.ready.then(()=>setTimeout(()=>ofAsk(),2500))}catch(e){}
+/* short offline status for the bottom of the home screen; tap it for the details in Settings */
+function ofShort(){if(!OFST||(!OFST.busy&&Date.now()-(OFST.at||0)>4000&&!OFST.none))setTimeout(()=>ofAsk(),0);const O=OFST||{};if(O.none||!O.total)return '';const pct=Math.floor(O.have/O.total*100);
+  return `<button class="link-btn" data-a="opensettings">${O.have>=O.total?'✈️ Offline ready ✓':O.busy?`✈️ Downloading ${pct}%`:`✈️ ${pct}% saved offline`}</button>`}
 function offlineSec(){if(!OFST||(!OFST.busy&&Date.now()-(OFST.at||0)>4000&&!OFST.none))setTimeout(()=>ofAsk(),0);const O=OFST||{},pct=O.total?Math.floor(O.have/O.total*100):0,ready=O.total&&O.have>=O.total;
   const body=O.none?`<div class="rtext"><b>Offline isn’t set up here</b><div class="rlab">Open the app from its home-screen icon (or the website) with internet once, then come back here.</div></div>`
     :!O.total?`<div class="rtext"><b>Checking…</b></div>`
@@ -3945,7 +3960,7 @@ function settingsScreen(){
     <div class="prow"><div class="rtext"><b>Color-blind labels</b><div class="rlab">Shifts player colors to a color-blind-safe set (red becomes red-orange, green becomes teal-green, purple becomes pink-purple) and adds a short tag (Rd, Bl, Gn, Yl, Bk, Wh, Pu) next to each one. Only changes this device.</div></div>${sw('setcb','',!!SET.cb,'Color-blind labels')}</div>
     <div class="prow"><div class="rtext"><b>Large buttons</b><div class="rlab">Bigger buttons and numbers, handy for younger players.</div></div>${sw('setbig','',!!SET.big,'Large buttons')}</div>
     <div class="prow"><div class="rtext"><b>Walkthrough</b><div class="rlab">${SET.toursOff?'Walkthroughs are turned off.':'A short guided tour the first time you open each screen.'}</div></div><button class="btn sm" data-a="tourreset">Show it again</button></div></div></div>
-  <p class="hint">These settings apply to this device only.${window.FT_BUILD?` App version ${esc(window.FT_BUILD)}.`:''} <button class="link-btn" data-a="appupdate">Check for updates</button></p>`;
+  <p class="hint">These settings apply to this device only.${window.FT_BUILD?` App version ${esc(window.FT_VER||window.FT_BUILD)}.`:''} <button class="link-btn" data-a="appupdate">Check for updates</button></p>`;
 }
 
 /* ---------- player dashboards: the numbers each player cares about, at a glance ----------
@@ -31654,6 +31669,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='d15201';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='54b0be';window.FT_VER='3.621';</script>
 </body>
 </html>
