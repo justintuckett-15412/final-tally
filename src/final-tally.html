@@ -1313,7 +1313,7 @@ body:has(.hthand) .hthand .htc.ok{touch-action:none}
 .fcgc{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 48px)}
 .fchand .htc{--cw:50px;transition:transform .12s}
 .fchand .htc[aria-pressed="true"]{transform:translateY(-10px);box-shadow:0 0 0 2.5px var(--accent),0 4px 10px rgba(0,0,0,.25)}
-.fchand .htc.new{outline:2.5px solid #e0a91e;outline-offset:1px}
+.fchand .htc.new{box-shadow:0 0 0 2.5px #3b82f6,0 0 14px 4px rgba(59,130,246,.65)}.fchand .htc.new.sel{box-shadow:0 0 0 3px var(--accent),0 0 14px 5px rgba(59,130,246,.65)}
 .fcgx{position:absolute;top:-9px;right:-9px;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);font-size:12px;line-height:1;padding:0;color:var(--muted)}
 .fclay{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.fclay .fcgrp{padding:4px;border-radius:9px}.fclay .fcgc{gap:2px}
 .fcsum+.fcsum{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
