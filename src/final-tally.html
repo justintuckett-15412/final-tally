@@ -503,6 +503,7 @@ dl.glossary{margin:6px 0 0;display:grid;gap:8px}dl.glossary dt{font-weight:700}d
 .essum h3{margin:0 0 8px}.essum .essr small{opacity:.8}
 .lkdrop{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:12px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,#e8a33a 22%,var(--surface));border:1.5px solid #e8a33a;font-size:.9em}.lanlost{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:250;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:#fff3e0;border:2px solid #e07a1e;color:#5a2a00;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.2)}
 .lkdrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.updbar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:240;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:var(--surface);border:2px solid var(--accent);font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.2)}
 .lanlb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.lkdots{display:flex;flex-wrap:wrap;gap:4px 12px;width:100%;margin-top:6px;padding:6px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);font-size:13px;text-align:left}.lkdotsd{display:grid;gap:4px;padding:8px 10px;margin-top:4px;border-radius:10px;background:var(--surface);border:1.5px solid var(--line);font-size:13.5px}
 .lanok{margin:0 0 6px;font-weight:700;color:#1f7a3a}
 #lanfront{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:8px;width:72px;height:96px;object-fit:cover;border-radius:10px;border:2px solid var(--accent);transform:scaleX(-1);z-index:300;pointer-events:none;background:#000}
@@ -3410,8 +3411,11 @@ function updCheck(force){try{if(!('serviceWorker' in navigator)||!navigator.onLi
   navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})}catch(e){}}
 setInterval(()=>updCheck(),60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck()});addEventListener('online',()=>updCheck());
 let UPDPEND=false;
+/* an update is waiting: on a phone playing by itself it can install right away (the game is saved). Not offered in a linked game in progress. */
+const updSafe=()=>!S.demo&&!(S.lk&&S.started&&!S.finished)&&!document.querySelector('.dragcard');
+function updBar(){if(!UPDPEND||S.screen==='home'||!updSafe())return '';return `<div class="updbar" role="status"><span>⬆️ An update is ready.</span><button class="btn sm primary" data-a="updnow">Install now</button></div>`}
 async function updSeen(){try{if(UPDPEND||!window.FT_BUILD||!('caches' in window))return;const ks=(await caches.keys()).filter(k=>k.startsWith('ft-'));if(!ks.length||ks.some(k=>k.startsWith('ft-'+FT_BUILD)))return;
-  UPDPEND=true;if(S.screen!=='home')toast('An update downloaded. It installs the next time you’re on the home screen.')}catch(e){}}
+  UPDPEND=true;if(S.screen!=='home'){toast(updSafe()?'An update downloaded. Tap Install now, or it installs on the home screen.':'An update downloaded. It installs when this game ends and you’re on the home screen.');render()}}catch(e){}}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('controllerchange',()=>setTimeout(updSeen,500));
 /* install it only when it can't interrupt anything: on the home screen, not typing, no sheet open, not mid linked game */
 setInterval(()=>{try{if(!UPDPEND){updSeen();return}if(S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')&&!(S.lk&&S.started&&!S.finished))location.reload()}catch(e){}},3000);
@@ -6859,7 +6863,7 @@ const BOTPOOL={easy:['Lucky Bot','Wobbly Bot','Doodle Bot','Sleepy Bot','Bumble 
 const HTBOTS={easy:['Easy','Lucky Bot'],normal:['Normal','Card Bot'],hard:['Hard','Hearts Bot']};
 const HTOUT={3:['2D'],5:['2D','2C'],6:['2D','2C','3D','3C']};
 const htPlayOn=()=>!!HTX().play;
-const htG=()=>S.htg||null;
+const htG=()=>lkG('htg');
 const htRes=()=>!S.lk||S.demo||lkHost();   /* this phone runs the table */
 const htSort=h=>h.slice().sort((a,b)=>HTSO.indexOf(a[1])-HTSO.indexOf(b[1])||htRk(a)-htRk(b));
 const htDir=r=>{const n=act().length,cyc=n===4?['left','right','across']:['left','right'];if(HTX().hold)cyc.push('hold');return cyc[r%cyc.length]};
@@ -7180,7 +7184,7 @@ function sdScore(){if(sdPlayOn()&&S.started&&!S.demo)return sdPlay();const X=SDX
 const SDOUT={3:['2D'],5:['2D','2C']};
 const SDBOTS={easy:['Easy','Lucky Bot'],normal:['Normal','Card Bot'],hard:['Hard','Spades Bot']};
 const sdPlayOn=()=>!!SDX().play;
-const sdG=()=>S.sdg||null;
+const sdG=()=>lkG('sdg');
 const sdRes=()=>!S.lk||S.demo||lkHost();
 const sdSort=h=>h.slice().sort((a,b)=>'CDHS'.indexOf(a[1])-'CDHS'.indexOf(b[1])||htRk(a)-htRk(b));
 const sdTeamOn=()=>SDX().teams&&act().length===4;
@@ -7418,7 +7422,7 @@ const RGBOTS={easy:['Easy','Lucky Bot'],normal:['Normal','Card Bot'],hard:['Hard
 const RGC={r:['Red','#d23a2f'],o:['Orange','#e47b16'],y:['Yellow','#d9a400'],g:['Green','#2e8b45'],b:['Blue','#2b63c4'],p:['Purple','#7d46b8']};
 const RGACT={W:'Wild',C:'Change',U:'Out',A:'Bonus',M:'Mad'};
 const rgPlayOn=()=>!!RGX().play;
-const rgG=()=>S.rgg||null;
+const rgG=()=>lkG('rgg');
 const rgRes=()=>!S.lk||S.demo||lkHost();
 const rgIsAct=c=>/^[WCUAM]/.test(c),rgCol=c=>rgIsAct(c)?null:c[0],rgNum=c=>+c.slice(1);
 const rgNext=pid=>{const P=act(),i=P.findIndex(p=>p.id===pid);return P[(i+1)%P.length].id};
@@ -8609,7 +8613,7 @@ const CIX=()=>{if(!S.cix)S.cix=JSON.parse(JSON.stringify(CIDEF));const X=S.cix;f
 function ciSaved(){let x=null;try{x=JSON.parse(localStorage.getItem(KEY+'.cix'))}catch(e){}return Object.assign(JSON.parse(JSON.stringify(CIDEF)),x||{})}
 function ciKeep(){if(S.demo)return;try{localStorage.setItem(KEY+'.cix',JSON.stringify(CIX()))}catch(e){}}
 const ciOn=()=>!!CIX().play;
-const ciG=()=>S.cig||null;
+const ciG=()=>lkG('cig');
 const ciRes=()=>!S.lk||S.demo||lkHost();
 const ciMaxP=()=>CIX().r9?8:7;
 const ciN=k=>(CICH[k]||CIDI[k]||{n:k}).n;
@@ -9036,7 +9040,7 @@ const TGX=()=>{if(!S.tgx)S.tgx={...TGDEF};const X=S.tgx;for(const k in TGDEF)if(
 function tgSaved(){let x=null;try{x=JSON.parse(localStorage.getItem(KEY+'.tgx'))}catch(e){}return Object.assign({...TGDEF},x||{})}
 function tgKeep(){if(S.demo)return;try{localStorage.setItem(KEY+'.tgx',JSON.stringify(TGX()))}catch(e){}}
 const tgOn=()=>!!TGX().play;
-const tgG=()=>S.tgg||null;
+const tgG=()=>lkG('tgg');
 const tgRes=()=>!S.lk||S.demo||lkHost();
 const TGTER={b:['Beach','#e9d39a','🐚'],j:['Jungle','#3f8a47','🌳'],r:['River','#7cc3e0','🏞️'],s:['Scrubland','#c4c95a','🌿'],l:['Lake','#3d86c9','💧'],m:['Mountains','#8b8178','⛰️'],L:['Lava','#d9481f','🔥'],V:['Volcano','#4a4440','🌋']};
 const TGTK=['b','j','r','s','l','m'];
@@ -9668,7 +9672,7 @@ const BGX=()=>{if(!S.bgx)S.bgx={...BGDEF};const X=S.bgx;for(const k in BGDEF)if(
 function bgSaved(){let x=null;try{x=JSON.parse(localStorage.getItem(KEY+'.bgx'))}catch(e){}return Object.assign({...BGDEF},x||{})}
 function bgKeep(){if(S.demo)return;try{localStorage.setItem(KEY+'.bgx',JSON.stringify(BGX()))}catch(e){}}
 const bgOn=()=>!!BGX().play;
-const bgG=()=>S.bgg||null;
+const bgG=()=>lkG('bgg');
 const bgRes=()=>!S.lk||S.demo||lkHost();
 const bgName=()=>BGX().size===5?'Big Boggle':'Boggle';
 function bgFresh(){return {game:'boggle',screen:'map',map:'boggle',rules:{},started:false,active:0,picks:{},hr:0,bgx:bgSaved(),players:CARC_COLORS.map((c,i)=>newPlayer('',c,i<3))}}
@@ -9929,7 +9933,7 @@ const SGX=()=>{if(!S.sgx)S.sgx={...SGDEF};const X=S.sgx;for(const k in SGDEF)if(
 function sgSaved(){let x=null;try{x=JSON.parse(localStorage.getItem(KEY+'.sgx'))}catch(e){}return Object.assign({...SGDEF},x||{})}
 function sgKeep(){if(S.demo)return;try{localStorage.setItem(KEY+'.sgx',JSON.stringify(SGX()))}catch(e){}}
 const sgOn=()=>!!SGX().play;
-const sgG=()=>S.sgg||null;
+const sgG=()=>lkG('sgg');
 const sgRes=()=>!S.lk||S.demo||lkHost();
 function sgFresh(){return {game:'scatter',screen:'map',map:'scatter',rules:{},started:false,active:0,picks:{},hr:0,sgx:sgSaved(),players:CARC_COLORS.map((c,i)=>newPlayer('',c,i<3))}}
 function SGM(){const X=SGX();return {name:'Scattergories',meta:`${X.rounds} round${X.rounds==1?'':'s'} · ${X.mins} min · high score wins`,min:X.play?1:2,max:8,teams:false,colors:CARC_COLORS,lengths:[],pieces:0,piece:'',own:[],defaults:[],tb:[]}}
@@ -10093,7 +10097,7 @@ const WTX=()=>{if(!S.wtx)S.wtx={...WTDEF};const X=S.wtx;for(const k in WTDEF)if(
 function wtSaved(){let x=null;try{x=JSON.parse(localStorage.getItem(KEY+'.wtx'))}catch(e){}return Object.assign({...WTDEF},x||{})}
 function wtKeep(){if(S.demo)return;try{localStorage.setItem(KEY+'.wtx',JSON.stringify(WTX()))}catch(e){}}
 const wtOn=()=>!!WTX().play;
-const wtG=()=>S.wtg||null;
+const wtG=()=>lkG('wtg');
 const wtRes=()=>!S.lk||S.demo||lkHost();
 function wtFresh(){return {game:'wordtiles',screen:'map',map:'wordtiles',rules:{},started:false,active:0,picks:{},hr:0,wtx:wtSaved(),players:CARC_COLORS.map((c,i)=>newPlayer('',c,i<2))}}
 function WTM(){return {name:'Word Tiles',meta:'Crossword tiles · high score wins',min:wtOn()?1:2,max:4,teams:false,colors:CARC_COLORS,lengths:[],pieces:0,piece:'',own:[],defaults:[],tb:[]}}
@@ -10302,7 +10306,7 @@ const UWX=()=>{if(!S.uwx)S.uwx={...UWDEF};const X=S.uwx;for(const k in UWDEF)if(
 function uwSaved(){let x=null;try{x=JSON.parse(localStorage.getItem(KEY+'.uwx'))}catch(e){}return Object.assign({...UWDEF},x||{})}
 function uwKeep(){if(S.demo)return;try{localStorage.setItem(KEY+'.uwx',JSON.stringify(UWX()))}catch(e){}}
 const uwOn=()=>!!UWX().play;
-const uwG=()=>S.uwg||null;
+const uwG=()=>lkG('uwg');
 const uwRes=()=>!S.lk||S.demo||lkHost();
 function uwFresh(){return {game:'upwords',screen:'map',map:'upwords',rules:{},started:false,active:0,picks:{},hr:0,uwx:uwSaved(),players:CARC_COLORS.map((c,i)=>newPlayer('',c,i<2))}}
 function UWM(){return {name:'Upwords',meta:'Stacking word game · high score wins',min:uwOn()?1:2,max:4,teams:false,colors:CARC_COLORS,lengths:[],pieces:0,piece:'',own:[],defaults:[],tb:[]}}
@@ -10618,7 +10622,7 @@ const cpLand=(g,hi)=>hi!=null&&g.hx[hi]&&!['s','?'].includes(g.hx[hi][2]);
 const cpSeaH=(g,hi)=>hi!=null&&g.hx[hi]&&g.hx[hi][2]==='s';
 const CPDIR=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 function cpShuf(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-const cpG=()=>S.cpg||null;
+const cpG=()=>lkG('cpg');
 const cpOn=()=>!!CTX().play;
 const cpRes=()=>!S.lk||S.demo||lkHost();
 const cpSum=o=>CPA.reduce((a,k)=>a+(o[k]||0),0);
@@ -12325,7 +12329,7 @@ function ccSide(t,r,s){const p0=((s-r)%4+4)%4*3+1;const F=CCT[t][1].find(f=>f[1]
 const ccWaterSides=(t,r)=>[0,1,2,3].filter(s=>ccSide(t,r,s)==='w');
 const ccK=(x,y)=>x+','+y;
 const ccOn=()=>!!CX().play;
-const ccG=()=>S.ccg||null;
+const ccG=()=>lkG('ccg');
 const ccRes=()=>!S.lk||S.demo||lkHost();
 const ccStale=g=>{const ids=act().map(p=>p.id);return !g.ps||g.ps.length!==ids.length||g.ps.some(id=>!ids.includes(id))};
 /* which tiles are in the game: base (with garden copies when the Abbot is in), and the River in front */
@@ -13365,7 +13369,7 @@ const TRCOL={R:['red','Red','#d4382c'],O:['orange','Orange','#ee8a26'],Y:['yello
 const TRC8=['R','O','Y','G','B','P','K','W'],TRCARDS=[...TRC8,'L','F','S'];
 const TRPTS={1:1,2:2,3:4,4:7,5:10,6:15,7:18,8:21,9:27};
 const trOn=()=>(!S.game||S.game==='ttr')&&!!S.trplay;
-const trG=()=>S.trg||null;
+const trG=()=>lkG('trg');
 const trRes=()=>!S.lk||S.demo||lkHost();
 const trM=g=>TRMAP[(g&&g.map)||'usa'];
 /* rules that change by map: trains each, double routes closed with this many players or fewer, locomotives wild only on tunnels/ferries/special routes, the face-up locomotive limit, tickets */
@@ -14066,7 +14070,7 @@ const WPCUBES=[8,7,6,5],WPEGGCOST=[0,1,1,2,2];
 /* the player mat: what each column of each habitat gives (index = birds already there), and whether that space has the optional extra */
 const WPROW={f:[1,1,2,2,3,3],g:[2,2,3,3,4,4],w:[1,1,2,2,3,3]},WPOPT=[0,1,0,1,0,1];
 const wpOn=()=>S.game==='wingspan'&&!!WSX().play;
-const wpG=()=>S.wpg||null;
+const wpG=()=>lkG('wpg');
 const wpRes=()=>!S.lk||S.demo||lkHost();
 const wpShuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const wpB=b=>WSB[b];
@@ -14605,7 +14609,7 @@ const WZC=['c','g','a'],WZCN={c:'Crimson Cavern',g:'Golden Grotto',a:'Amethyst A
 const WZSZ={H:'hatchling',S:'small',M:'medium',L:'large'},WZPER={S:'Shy',H:'Helpful',A:'Aggressive',P:'Playful'};
 const WZTN={meat:'meat',gold:'gold',crys:'crystal',milk:'milk',any:'any resource',coin:'coin',d:'dragon card',D:'dragon card (deck)',c:'cave card',C:'cave card (deck)',G:'guild step',egg:'egg'};
 const wzOn=()=>S.game==='wyrmspan'&&!!(S.rules||{}).play;
-const wzG=()=>S.wzg||null;
+const wzG=()=>lkG('wzg');
 const wzD=id=>WYD[id-1],wzCv=id=>WYCV[id-1];
 const wzShuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const wzStale=g=>{const ids=act().map(p=>p.id);return !g.ps||g.ps.length!==ids.length||g.ps.some(id=>!ids.includes(id))};
@@ -15309,7 +15313,7 @@ const DWLN={colony:'Colony',police:'Police Station',grocery:'Grocery Store',scho
 const DWEXP=['blank','blank','blank','blank','blank','blank','wound','wound','wound','frost','frost','bite']; /* d12 – to check with Justin */
 const DWSYMN={food:'food',fuel:'fuel',med:'medicine',tools:'tools',weapon:'weapon',book:'book',outsider:'outsider'};
 const dwOn=()=>S.game==='deadofwinter';
-const dwG=()=>S.dwg||null;
+const dwG=()=>lkG('dwg');
 const dwShuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const dwD6=()=>1+Math.floor(Math.random()*6);
 const dwStale=g=>{const ids=act().map(p=>p.id);return !g.ps||g.ps.length!==ids.length||g.ps.some(id=>!ids.includes(id))};
@@ -21704,7 +21708,7 @@ const SAX=()=>{if(!S.sax)S.sax={...SADEF};const X=S.sax;for(const k in SADEF)if(
 function saSaved(){let x=null;try{x=JSON.parse(localStorage.getItem(KEY+'.sax'))}catch(e){}return Object.assign({...SADEF},x||{})}
 function saKeep(){if(S.demo)return;try{localStorage.setItem(KEY+'.sax',JSON.stringify(SAX()))}catch(e){}}
 const saOn=()=>!!SAX().play;
-const saG=()=>S.sag||null;
+const saG=()=>lkG('sag');
 const saRes=()=>!S.lk||S.demo||lkHost();
 /* what the setup switches add up to */
 function saXOf(X){X=X||SAX();const m=X.mam?1:0;if(X.exp)return {J:1,ms:1,s5:1,leaf:1,fit:0,acorn:X.bonus?1:0,mam:m};
@@ -22831,7 +22835,7 @@ const DNBV={villa:6,bustlingvillage:6,encampment:5,cityquarter:7,settlers:4,patr
   bazaar:6,caravan:6,cutpurse:5,embargo:1,explorer:4,fishingv:6,ghostship:6,haven:4,island:3,lighthouse:4,lookout:4,merchantship:6,nativev:3,navigator:4,outpost:4,pearldiver:3,pirateship:4,salvager:4,seahag:7,smugglers:5,tactician:5,treasuremap:1,treasury:6,warehouse:5,wharf:8,ambassador:6,astrolabe:5,monkey:4,seachart:4,blockade:5,sailor:4,tidepools:5,corsair:6,pirate:5,seawitch:9,transmute:3,vineyard:0,apothecary:5,herbalist:4,scryingpool:5,university:5,alchemist:6,familiar:8,philstone:3,golem:6,apprentice:5,possession:5,anvil:3,bank:4,bishop:5,charlatan:8,city:6,clerk:6,collection:4,crystalball:4,expand:5,forge:4,grandmarket:7,hoard:4,investment:4,kingscourt:7,magnate:5,mint:4,monument:5,peddler:5,quarry:3,rabble:6,tiara:4,vault:6,warchest:4,watchtower:5,workersv:6,advisor:5,baker:6,butcher:5,candlestick:4,carnival:6,fairgrounds:0,farmhands:5,farrier:5,ferryman:6,footpad:6,hamlet:4,herald:6,hornofplenty:5,huntingparty:6,infirmary:3,jester:6,journeyman:6,joust:5,menagerie:5,merchantguild:5,plaza:5,remake:4,shop:4,soothsayer:8,stonemason:3,youngwitch:7,coronet:5,courser:6,demesne:6,housecarl:5,hugeturnip:5,renown:5,berserker:6,bordervillage:6,cartographer:5,cauldron:5,crossroads:4,develop:4,farmland:0,foolsgold:4,guarddog:5,haggler:6,highway:6,inn:6,jack:6,margrave:7,nomads:4,oasis:5,scheme:4,souk:6,spicemerchant:4,stables:6,trader:4,trail:5,tunnel:0,weaver:5,wheelwright:5,witchshut:7,altar:5,armory:4,bandofmisfits:5,banditcamp:6,beggar:2,catacombs:5,count:5,counterfeit:4,cultist:7,deathcart:4,feodum:0,forager:4,fortress:5,graverobber:5,hermit:4,huntinggrounds:6,ironmonger:5,junkdealer:5,knights:6,marauder:6,marketsquare:4,mystic:5,pillage:5,poorhouse:3,procession:4,rats:2,rebuild:4,rogue:5,sage:4,scavenger:4,squire:4,storeroom:4,urchin:5,vagrant:4,wanderingminstrel:5,dameanna:6,damejosephine:5,damemolly:6,damenatalie:6,damesylvia:6,sirbailey:6,sirdestry:6,sirmartin:5,sirmichael:6,sirvander:6,abandonedmine:1,ruinedlibrary:1,ruinedmarket:1,ruinedvillage:1,survivors:1,necropolis:3,madman:6,mercenary:6,amulet:5,artificer:5,bridgetroll:6,caravanguard:5,coinoftherealm:4,distantlands:0,dungeon:5,duplicate:4,gear:5,giant:6,guide:4,hauntedwoods:7,hireling:6,lostcity:7,magpie:5,messenger:5,miser:3,page:4,peasant:4,port:6,ranger:6,ratcatcher:4,raze:3,relic:5,royalcarriage:5,storyteller:5,swamphag:8,transmogrify:4,treasuretrove:5,winemerchant:5,treasurehunter:5,warrior:6,hero:6,champion:8,soldier:5,fugitive:6,disciple:7,teacher:6};
 const DNBOTS={easy:['Easy','Squire Bot'],normal:['Normal','Baron Bot'],hard:['Hard','Duke Bot']};
 const dnOn=()=>!!DNX().play;
-const dnG=()=>S.dng||null;
+const dnG=()=>lkG('dng');
 const dnRes=()=>!S.lk||S.demo||lkHost();
 /* shuffles inside the game use Math.random so a linked phone's move that shuffles waits for the host */
 function dnShuf(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -24421,7 +24425,7 @@ function rkRefresh(){const r=rkCur(),H=rkH(r),P=act(),all=rkAll(),q=x=>document.
 const RKBOTS={easy:['Easy','Lucky Bot'],normal:['Normal','Card Bot'],hard:['Hard','Rook Bot']};
 const RKCOL={R:['Red','#c8322b'],G:['Green','#2e8b45'],Y:['Yellow','#c79a00'],B:['Black','#1d2228']};
 const rkPlayOn=()=>!!RKX().play;
-const rkG=()=>S.rkg||null;
+const rkG=()=>lkG('rkg');
 const rkRes=()=>!S.lk||S.demo||lkHost();
 const rkNum=c=>c==='X'?0:+c.slice(1),rkCo=c=>c==='X'?'X':c[0];
 const rkRank=c=>c==='X'?({high:99,ten:10.5,low:4}[RKX().rookRank]||99):rkNum(c)===1?15:rkNum(c);
@@ -24916,7 +24920,7 @@ function mtHomeCard(){const st=gamePeek('mextrain');
             need:[train keys with a double nobody has covered yet, oldest first], bonus (a play earned by a double this turn), drew,
             bt (this turn is a build-your-train first turn), built:{pid:1}, np (passes in a row), msg, n, out, last:{k} } */
 const mtOn=()=>!!MTX().play;
-const mtG=()=>S.mtg||null;
+const mtG=()=>lkG('mtg');
 const mtRes=()=>!S.lk||S.demo||lkHost();
 const mtAB=t=>String(t).split('#')[0].split('-').map(Number);
 const mtPip=t=>{const [a,b]=mtAB(t);return a+b};
@@ -25187,7 +25191,7 @@ function cfHomeCard(){const st=gamePeek('chicken');
             turn, dealer, phase, bonus, drew, np (passes in a row), msg, n, out, last:{s}, one:{} }
    Spots: 'n<i>' = start a new line on node i, 'l<i>' = the end of line i. */
 const cfOn=()=>!!CFX().play;
-const cfG=()=>S.cfg||null;
+const cfG=()=>lkG('cfg');
 const cfRes=()=>!S.lk||S.demo||lkHost();
 function cfDeal(r){const P=act(),X=CFX(),ids=P.map(p=>p.id),d=cfDbl(r),L=[];let i=0;for(let a=0;a<=X.set;a++)for(let b=a;b<=X.set;b++)if(!(a===d&&b===d))L.push(`${a}-${b}#${i++}`);
   const yard=htShuffle(L),n=Math.min(X.hand>0?X.hand:mtHandAuto(ids.length,X.set),Math.floor(yard.length/ids.length)),dealer=ids[r%ids.length];
@@ -25952,7 +25956,7 @@ const QPDIE=['vp1','vp1','vp2','ruby','drop','pump'];
 /* books the phone can run by itself; the rest are shown as notes */
 const QPBOOKOK={turquoise:['tRat','tCopy'],black:['base','hLeft','hFar'],green:['g1','g2','g3','g4','hNext','hDie'],purple:['p1','p2','p3','p4','hPts','hBuy'],blue:['u1','u2','u3','u4','hOrange','hWhite'],red:['r1','r2','r3','r4','hHigh','hAside'],yellow:['y1','y2','y3','y4','hDraw','hRuby']};
 const qpOn=()=>!!QKX().play;
-const qpG=()=>S.qpg||null;
+const qpG=()=>lkG('qpg');
 const qpRes=()=>!S.lk||S.demo||lkHost();
 const qpKx=e=>e&&e.as?e.as[0]:qpK(e.c),qpVx=e=>e&&e.as?+e.as.slice(1):qpV(e.c);
 const qpK=c=>String(c)[0],qpV=c=>+String(c).split('#')[0].slice(1);
@@ -26785,7 +26789,7 @@ function ohScore(){if(ohPlayOn()&&S.started&&!S.demo)return ohPlay();const X=OHX
    bids:{pid:n}, bidTurn (hook rule only), t:[{p,c}], turn, n, won:{pid:count}, last:{t,w}, played:[cards]} */
 const OHBOTS={easy:['Easy','Lucky Bot'],normal:['Normal','Card Bot'],hard:['Hard','Oh Hell Bot']};
 const ohPlayOn=()=>!!OHX().play;
-const ohG=()=>S.ohg||null;
+const ohG=()=>lkG('ohg');
 const ohRes=()=>!S.lk||S.demo||lkHost();
 const ohNext=pid=>{const P=act(),i=P.findIndex(p=>p.id===pid);return P[(i+1)%P.length].id};
 const ohSortT=(h,tr)=>{const o='CDHS'.split('').filter(s=>s!==tr).concat(tr&&tr!=='N'?[tr]:[]);return h.slice().sort((a,b)=>o.indexOf(a[1])-o.indexOf(b[1])||htRk(a)-htRk(b))};
@@ -27372,6 +27376,11 @@ function unModal(){const a=unNeedHandoff();if(!a)return '';const g=ung();return 
    The guest tries the move on a throwaway copy first, so it can say right away if the move isn't allowed. */
 let LKQN=0;
 const lkqOn=()=>lkGuest()&&!S.demo;
+/* a guest phone shows its moves before the host confirms them (Dec 15: on a slow connection Phase 10 showed the card taken from the pile, but Discard said "Draw a card first").
+   So taps read the same view the screen shows: the game with this phone's waiting moves already applied. */
+let LKGC=null;
+function lkG(k){try{if(typeof LKOPTR==='undefined'||LKOPTR||!S.lk||!lkqOn()||!lkPending().length)return S[k]||null;const sig=JSON.stringify(S.lkq&&S.lkq[S.lk.me])+'|'+((S.lkqa||{})[S.lk.me]||0)+'|'+(S[k]&&S[k].n);
+  if(!LKGC||LKGC.sig!==sig||LKGC.real!==S){const o=lkOptState();LKGC={sig,real:S,o}}return LKGC.o?(LKGC.o[k]||null):(S[k]||null)}catch(e){return S[k]||null}}
 const lkqKey=()=>{const g={uno:S.ung,golf:S.gpg,skyjo:S.gpg,gnome:S.gpg,hearts:S.htg,spades:S.sdg,ohell:S.ohg,rook:S.rkg,rage:S.rgg,skipbo:S.sbg,crowns:S.fcg,phase10:S.pzg,hf:S.hpg,canasta:S.hpg,nerts:S.nrg,tripoley:S.tqg,mextrain:S.mtg,stoneage:S.sag,dominion:S.dng,citadels:S.cig,tobago:S.tgg,catan:S.cpg,carc:S.ccg,ttr:S.trg,wingspan:S.wpg,wyrmspan:S.wzg,deadofwinter:S.dwg,codenames:S.cng,telestrations:S.tsg,coverkingdom:S.ckg,balderdash:S.bdg,chicken:S.cfg,quacks:S.qpg,boggle:S.bgg,scatter:S.sgg,wordtiles:S.wtg,upwords:S.uwg}[S.game];return S.game+':'+(g?g.r:'-')};
 /* ---- Go back for the card games (Justin, Nov 26). Every person's move reaches the engine through LKQF (one phone or linked), so the undo is taken there.
    D = {fp:(g,pid)=>hidden-info fingerprint, ok:(g,pid)=>still that player's own decision}. Computer players never get one. */
@@ -27684,7 +27693,7 @@ function dosHtml(g,V,mine){let out='';const m=g.m,hand=V?unSort(g,g.h[V.id]||[])
 const GPBOTS={easy:['Easy','Lucky Bot'],normal:['Normal','Card Bot'],hard:['Hard','Ace Bot']};
 const gpOn=()=>(S.game==='golf'?GFX():S.game==='skyjo'?SKX():S.game==='gnome'?GNX():{}).play?true:false;
 const gpGN=g=>(g?g.game:S.game)==='gnome';
-const gpG=()=>S.gpg||null;
+const gpG=()=>lkG('gpg');
 const gpRes=()=>!S.lk||S.demo||lkHost();
 const gpSK=g=>(g?g.game:S.game)==='skyjo';
 const gpRank=c=>String(c).split('#')[0];
@@ -27946,7 +27955,7 @@ function gpAct(a,b,k){const g=gpG();if(!g)return;const V=gpViewer();
    S.sbg = {_atom, r, h:{pid:[ids]}, st:{pid:[ids, last = top]}, dp:{pid:[[ids]x4]}, bp:[[ids]x4], deck, done, turn, dealer, phase, msg, n, win, last} */
 const SBBOTS={easy:['Easy','Lucky Bot'],normal:['Normal','Card Bot'],hard:['Hard','Stack Bot']};
 const sbOn=()=>!!SBX().play;
-const sbG=()=>S.sbg||null;
+const sbG=()=>lkG('sbg');
 /* a dealt hand that doesn't match the players at the table (they were changed after the deal) gets dealt again */
 function cgStale(g){if(!g||!g.h)return false;const ids=act().map(p=>p.id),ks=Object.keys(g.h);return ids.some(id=>!g.h[id])||ks.some(id=>!ids.includes(id))}
 const sbRes=()=>!S.lk||S.demo||lkHost();
@@ -28120,7 +28129,7 @@ function fcCanOut(hand,n){const tried={};let best=null;for(const d of hand){cons
 const FCBOTS={easy:['Easy','Lucky Bot'],normal:['Normal','Card Bot'],hard:['Hard','Crown Bot']};
 const FCSUN={X:'stars',H:'hearts',C:'clubs',S:'spades',D:'diamonds'},FCSYM={X:'★',H:'♥︎',C:'♣︎',S:'♠︎',D:'♦︎'},FCCOL={X:'#c98a00',H:'#d23a2f',C:'#2e8b45',S:'#23272e',D:'#2b63c4'};
 const fcOn=()=>!!FCX().play;
-const fcG=()=>S.fcg||null;
+const fcG=()=>lkG('fcg');
 const fcRes=()=>!S.lk||S.demo||lkHost();
 const fcPP=r=>act().filter(p=>fcIn(p,r));
 const fcRkName=c=>{const n=fcRk(c);return n<=10?String(n):n===11?'Jack':n===12?'Queen':'King'};
@@ -28287,7 +28296,7 @@ const PZBOTS={easy:['Easy','Lucky Bot'],normal:['Normal','Card Bot'],hard:['Hard
 const PZSPEC=[[['set',3],['set',3]],[['set',3],['run',4]],[['set',4],['run',4]],[['run',7]],[['run',8]],[['run',9]],[['set',4],['set',4]],[['col',7]],[['set',5],['set',2]],[['set',5],['set',3]]];
 const PZCOL={r:['red','#d23a2f'],b:['blue','#2b63c4'],g:['green','#2e8b45'],y:['yellow','#d29a00']};
 const pzOn=()=>!!PTX().play;
-const pzG=()=>S.pzg||null;
+const pzG=()=>lkG('pzg');
 const pzRes=()=>!S.lk||S.demo||lkHost();
 const pzW=c=>c[0]==='W',pzS=c=>c[0]==='S';
 const pzV=c=>pzW(c)||pzS(c)?0:parseInt(c,10);
@@ -28515,7 +28524,7 @@ const HPCA=()=>S.game==='canasta';
 const hpOn=()=>HFE()&&!!HX().play;
 /* words that differ between Hand and Foot and Canasta */
 const hpW=()=>HPCA()?{book:'canasta',books:'canastas',clean:'natural',dirty:'mixed'}:{book:'book',books:'books',clean:'clean',dirty:'dirty'};
-const hpG=()=>S.hpg||null;
+const hpG=()=>lkG('hpg');
 const hpRes=()=>!S.lk||S.demo||lkHost();
 const hpRk=c=>c[0],hpSu=c=>c[1];
 const hpRV=r=>r==='A'?14:r==='K'?13:r==='Q'?12:r==='J'?11:r==='T'?10:r==='X'?0:+r;
@@ -28785,7 +28794,7 @@ function hpAct(a,b,k){const g=hpG();if(!g)return;
    S.nrg = {_atom, r, ps, me:{pid:{n:[ids], w:[[ids]x4], s:[ids], d:[ids], mv:0|1, rc:0}}, c:[[ids]], phase, out, stuck:{pid:1}, msg, n} */
 const NRBOTS={easy:['Easy','Lucky Bot'],normal:['Normal','Card Bot'],hard:['Hard','Speedy Bot']};
 const nrOn=()=>S.game==='nerts'&&!!NX().play;
-const nrG=()=>S.nrg||null;
+const nrG=()=>lkG('nrg');
 const nrRes=()=>!S.lk||S.demo||lkHost();
 const nrRk=c=>'A23456789TJQK'.indexOf(c[0])+1,nrSu=c=>c[1],nrRed=c=>c[1]==='H'||c[1]==='D',nrOwn=c=>c.split('#')[1];
 const NRSU={S:'♠︎',H:'♥︎',D:'♦︎',C:'♣︎'};
@@ -28919,7 +28928,7 @@ function nrAct(a,b,k){const g=nrG();if(!g)return;
    S.tqg = {_atom, r, ps, dealer, h:{pid:[ids]}, dead:[ids], phase:'pay'|'poker'|'play'|'done', at, pk:{turn,bet,in,fold,acted,raised}, lead, stop, run:[ids], last, msg, n} */
 const TQBOTS={easy:['Easy','Lucky Bot'],normal:['Normal','Card Bot'],hard:['Hard','Poker Bot']};
 const tqOn=()=>S.game==='tripoley'&&!!TPX().play;
-const tqG=()=>S.tqg||null;
+const tqG=()=>lkG('tqg');
 const tqRes=()=>!S.lk||S.demo||lkHost();
 const TQR='23456789TJQKA',tqRv=c=>TQR.indexOf(c[0])+2,tqSu=c=>c[1],tqRed=c=>c[1]==='H'||c[1]==='D';
 const TQSN={S:'spades',H:'hearts',D:'diamonds',C:'clubs'};
@@ -30496,7 +30505,7 @@ function render0(){
   try{rgFx()}catch(e){}
   try{qpScrollFx()}catch(e){}
   try{if(!document.querySelector('#app .lkbar')&&!document.querySelector('#app .rxfab'))RXLIVE=[];rxFx()}catch(e){}   try{if(!document.querySelector('#app .lkbar'))CHOPEN=false;chFx()}catch(e){}try{cnFx()}catch(e){}try{tsFx()}catch(e){}try{cykFx()}catch(e){}try{bdFx()}catch(e){}try{rcFx()}catch(e){}
-  {const lb=lanLostBar();if(lb)document.getElementById('app').insertAdjacentHTML('beforeend',lb)}
+  {const lb=lanLostBar()||updBar();if(lb)document.getElementById('app').insertAdjacentHTML('beforeend',lb)}
   if(LANUI)document.getElementById('app').insertAdjacentHTML('beforeend',lanSheet());else if(LKCHOOSE)document.getElementById('app').insertAdjacentHTML('beforeend',lkChooseSheet());else if(luInvite())document.getElementById('app').insertAdjacentHTML('beforeend',luInviteSheet());else if(glHold())document.getElementById('app').insertAdjacentHTML('beforeend',glReadySheet());else if(glLastShow())document.getElementById('app').insertAdjacentHTML('beforeend',glLastSheet());else if(glResShow())document.getElementById('app').insertAdjacentHTML('beforeend',glResSheet());
   if(S.lk&&lkHost()&&!S.started&&!S.demo&&['map','players'].includes(S.screen)){const bar=document.querySelector('#app .bar');if(bar&&!document.querySelector('.lustrip'))bar.insertAdjacentHTML('afterend',luStrip())}
   if(WARN&&!document.getElementById('warn-h'))document.getElementById('app').insertAdjacentHTML('beforeend',`<div class="sheet-bg"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="warn-h"><h2 id="warn-h">Before the reveal</h2><p class="rlab">A few things look unfinished:</p><ul>${WARN.map(w=>`<li>${w}</li>`).join('')}</ul>
@@ -31531,6 +31540,7 @@ document.addEventListener('click',e=>{
     case 'luadd':luToggle(k);break;
     case 'lustop':if(LKSTOP!=='stop'){LKSTOP='stop';break}LKSTOP=false;window.FTLINK.end();lkClear('Linking ended.');{let pv='ttr';try{pv=localStorage.getItem('ft.luprev')||'ttr'}catch(e){}if(S.game==='linkup'){switchGame(pv);S.screen='home'}}break;
     case 'lkscan':lkScanJoin();return;
+    case 'updnow':save();location.reload();return;
     case 'lkdots':LKDOTOPEN=!LKDOTOPEN;break;
     case 'lkbotify':{if(!lkHost())break;if(LKSTOP!=='bot:'+k){LKSTOP='bot:'+k;break}LKSTOP=false;const q=S.players.find(x=>x.id===k);if(!q)break;
       /* someone has to leave: the computer takes over their seat (normal level). Their phone is let go; the host can give the seat back later. */
