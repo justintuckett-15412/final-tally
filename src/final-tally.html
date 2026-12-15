@@ -3407,7 +3407,11 @@ function home(){
 }
 /* background update checks (Dec 15): while the app is open and online, look for a new version every 15 minutes and when the app comes back to the front.
    A new version downloads quietly; the page only restarts into it on the home screen, never mid-game. */
-let UPDCHK=0;
+let UPDCHK=0,OFAUTO=0;
+/* offline top-up (Dec 15): while online, quietly download any offline files that are still missing, every 10 minutes, until it's 100%. Skipped with Data Saver on. */
+function ofAuto(){try{if(!navigator.onLine||document.hidden||S.demo||(navigator.connection&&navigator.connection.saveData))return;if(Date.now()-OFAUTO<10*60e3)return;const O=OFST||{};
+  if(O.busy||O.none||!O.total)return;if(O.have>=O.total)return;OFAUTO=Date.now();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}if(ofAsk('offill'))OFST=Object.assign({},OFST,{busy:1})}catch(e){}}
+setInterval(()=>{if(!OFST||!OFST.busy)ofAsk();setTimeout(ofAuto,1500)},60e3);setTimeout(()=>{ofAsk();setTimeout(ofAuto,3000)},20e3);
 function updCheck(force){try{if(!('serviceWorker' in navigator)||!navigator.onLine||document.hidden||S.demo)return;if(!force&&Date.now()-UPDCHK<15*60e3)return;UPDCHK=Date.now();
   navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})}catch(e){}}
 setInterval(()=>updCheck(),60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck()});addEventListener('online',()=>updCheck());

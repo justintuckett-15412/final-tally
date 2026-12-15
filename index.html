@@ -3443,7 +3443,11 @@ function home(){
 }
 /* background update checks (Dec 15): while the app is open and online, look for a new version every 15 minutes and when the app comes back to the front.
    A new version downloads quietly; the page only restarts into it on the home screen, never mid-game. */
-let UPDCHK=0;
+let UPDCHK=0,OFAUTO=0;
+/* offline top-up (Dec 15): while online, quietly download any offline files that are still missing, every 10 minutes, until it's 100%. Skipped with Data Saver on. */
+function ofAuto(){try{if(!navigator.onLine||document.hidden||S.demo||(navigator.connection&&navigator.connection.saveData))return;if(Date.now()-OFAUTO<10*60e3)return;const O=OFST||{};
+  if(O.busy||O.none||!O.total)return;if(O.have>=O.total)return;OFAUTO=Date.now();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}if(ofAsk('offill'))OFST=Object.assign({},OFST,{busy:1})}catch(e){}}
+setInterval(()=>{if(!OFST||!OFST.busy)ofAsk();setTimeout(ofAuto,1500)},60e3);setTimeout(()=>{ofAsk();setTimeout(ofAuto,3000)},20e3);
 function updCheck(force){try{if(!('serviceWorker' in navigator)||!navigator.onLine||document.hidden||S.demo)return;if(!force&&Date.now()-UPDCHK<15*60e3)return;UPDCHK=Date.now();
   navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})}catch(e){}}
 setInterval(()=>updCheck(),60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck()});addEventListener('online',()=>updCheck());
@@ -31680,6 +31684,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='b90368';window.FT_VER='3.623';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='032518';window.FT_VER='3.624';</script>
 </body>
 </html>
