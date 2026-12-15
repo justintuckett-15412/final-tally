@@ -9973,7 +9973,10 @@ function sgRoll(g,pid){if(g.phase!=='ready')return false;const pool=(g.hard?SGLE
   if(sgSeqMode()){g.seq=1;g.cur=null;g.t0=null;g.msg='Each person takes a turn with the same list and letter.'}else{g.seq=0;g.t0=Date.now();g.msg=`The letter is ${L}. Go!`}
   act().filter(p=>p.bot).forEach(p=>{g.sub[p.id]=1;g.ans[p.id]=[]});gAnn(g,`🎲 ${L}`,`List ${g.list+1}. ${sgDur(g)} on the clock.`,'🎲');gLog(g,`Round ${g.r+1}: the letter is ${L}`,'🎲');return true}
 function sgStart(g,pid){if(g.phase!=='play'||!g.seq||g.cur||g.sub[pid])return false;g.cur=pid;g.t0=Date.now();g.n++;g.msg=`${nmid(pid)} is answering.`;return true}
-function sgSubmit(g,pid,ans){if(g.phase!=='play'||g.sub[pid]||!g.ps.includes(pid))return false;const n=SGLISTS[g.list].length;g.ans[pid]=Array.from({length:n},(_,i)=>String((ans||[])[i]||'').trim().slice(0,60));g.sub[pid]=1;g.n++;gLog(g,`${nmid(pid)} answered ${g.ans[pid].filter(Boolean).length} of ${n}`,'📝');if(g.seq){g.cur=null;g.t0=null}return true}
+function sgSubmit(g,pid,ans){if(g.phase!=='play'||g.sub[pid]||!g.ps.includes(pid))return false;const n=SGLISTS[g.list].length;g.ans[pid]=Array.from({length:n},(_,i)=>String((ans||[])[i]||'').trim().slice(0,60));g.sub[pid]=1;g.n++;gLog(g,`${nmid(pid)} answered ${g.ans[pid].filter(Boolean).length} of ${n}`,'📝');if(g.seq){g.undo={pid,t0:g.t0};g.cur=null;g.t0=null}return true}
+/* tapped I'm done too soon (Dec 15): go back to your list while the timer is still running (and before everyone's done) */
+function sgCanUndo(g,pid){if(!g||g.phase!=='play'||!g.sub[pid])return false;if(g.seq)return !g.cur&&!!g.undo&&g.undo.pid===pid&&!!g.undo.t0&&Date.now()<g.undo.t0+g.dur*1000;return !!g.t0&&Date.now()<g.t0+g.dur*1000}
+function sgUndo(g,pid){if(!sgCanUndo(g,pid))return false;delete g.sub[pid];if(g.seq){g.cur=pid;g.t0=g.undo.t0;g.undo=null}g.n++;gLog(g,`${nmid(pid)} went back to their list`,'✏️');return true}
 const sgAllIn=g=>g.ps.every(p=>g.sub[p]);
 function sgClose(g){if(g.phase!=='play')return false;g.phase='review';g.n++;sgScoreRes(g);gAnn(g,'⏰ Time’s up!',g.ps.map(p=>`${nmid(p)} ${sgRoundPts(g,p)}`).join(' · '),'⏰');g.msg='Check the answers. Tap one to challenge it.';return true}
 /* each category: a blank or a wrong letter scores 0; the same answer as someone else cancels; the same answer twice in your list only counts once; a challenge vote can throw one out */
@@ -10019,7 +10022,7 @@ function sgPlayUI(){const g=sgG(),P=act();
   return out}
 function sgPlayBox(g,V){
   if(g.seq&&!g.cur){const left=g.ps.filter(p=>!g.sub[p]&&!(act().find(q=>q.id===p)||{}).bot);return `<div class="panel bgready">${sgPic('think')}<p class="rlab">Same list, same letter: <b class="sgL">${g.L}</b>. Each person gets their own ${sgDur(g)}. Pass the phone; nobody else looks!</p>${left.map(p=>{const q=act().find(x=>x.id===p);return `<button class="btn wide" style="${pc(q.color)};margin-top:6px" data-a="sgpstart" data-k="${p}">⏳ ${esc(nm(q))}: start my ${sgDur(g)}</button>`}).join('')}</div>`}
-  if(!V||g.sub[V.id]){const w=g.ps.filter(p=>!g.sub[p]).map(nmid);return `<div class="panel bgready">${sgPic(w.length?'think':'timeup')}${waitLoader(w.length?`Waiting for ${w.join(', ')}…`:'Collecting the answers…')}</div>`}
+  if(!V||g.sub[V.id]){const w=g.ps.filter(p=>!g.sub[p]).map(nmid);return `<div class="panel bgready">${sgPic(w.length?'think':'timeup')}${waitLoader(w.length?`Waiting for ${w.join(', ')}…`:'Collecting the answers…')}${V&&sgCanUndo(g,V.id)?'<button class="btn" data-a="sgpundo" style="margin-top:10px">✏️ Not done: go back</button>':''}</div>`}
   const A=sgLA(g,V.id),left=sgEndAt(g)-Date.now();
   return `<div class="sgplay" style="${pc(V.color)}"><div class="sgtop"><span class="sgL" aria-label="Letter ${g.L}">${g.L}</span>${`<div class="bgtime${left<30000?' hot':''}" role="timer"><span class="bgclk num">${sgClock(left)}</span><i style="--p:${Math.max(0,Math.min(1,left/(g.dur*1000)))}"></i></div>`}</div>
     <ol class="sglist">${SGLISTS[g.list].map((c,i)=>`<li><label><span class="sgc">${esc(c)}</span><input class="sgin" data-sga="${i}" value="${esc(A[i]||'')}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" placeholder="${g.L}…" aria-label="${esc(c)}"></label></li>`).join('')}</ol>
@@ -10046,6 +10049,7 @@ function sgUiAct(a,b,k){const g=sgG();if(!g)return;const V=sgViewer(),pid=V&&V.i
   if(a==='sgproll'){if(lkq('sgRoll',pid||g.ps[0]))vibe([30,30,30]);return}
   if(a==='sgpstart'){lkq('sgStart',k);return}
   if(a==='sgpdone'){if(pid)sgSend(g,pid);return}
+  if(a==='sgpundo'){if(pid&&lkq('sgUndo',pid))delete SGSUBD[sgLAK(g,pid)];return}
   if(a==='sgpchq'){SGCH=SGCH===k?null:k;return}
   if(a==='sgpchx'){SGCH=null;return}
   if(a==='sgpch'){if(lkq('sgChallenge',pid||g.ps[0],k))SGCH=null;return}
@@ -27419,7 +27423,7 @@ const LKQF={
   dwMove:(pid,mv)=>{const g=S.dwg;return !!g&&typeof dwMove==='function'&&dwMove(g,pid,mv)},
   uwPlay:(pid,pl)=>{const g=uwG();return !!g&&uwPlay(g,pid,pl)},uwAsk:(pid,pl)=>{const g=uwG();return !!g&&uwAsk(g,pid,pl)},uwVote:(pid,y)=>{const g=uwG();return !!g&&uwVote(g,pid,y)},uwSwap:(pid,l)=>{const g=uwG();return !!g&&uwSwap(g,pid,l)},uwPass:pid=>{const g=uwG();return !!g&&uwPass(g,pid)},
   wtPlay:(pid,pl)=>{const g=wtG();return !!g&&wtPlay(g,pid,pl)},wtAsk:(pid,pl)=>{const g=wtG();return !!g&&wtAsk(g,pid,pl)},wtVote:(pid,y)=>{const g=wtG();return !!g&&wtVote(g,pid,y)},wtSwap:(pid,ls)=>{const g=wtG();return !!g&&wtSwap(g,pid,ls)},wtPass:pid=>{const g=wtG();return !!g&&wtPass(g,pid)},
-  sgRoll:pid=>{const g=sgG();return !!g&&sgRoll(g,pid)},sgStart:pid=>{const g=sgG();return !!g&&sgStart(g,pid)},sgSubmit:(pid,a)=>{const g=sgG();return !!g&&sgSubmit(g,pid,a)},sgChallenge:(pid,id)=>{const g=sgG();return !!g&&sgChallenge(g,pid,id)},sgVote:(pid,id,y)=>{const g=sgG();return !!g&&sgVote(g,pid,id,y)},sgNext:pid=>{const g=sgG();return !!g&&sgNext(g,pid)},
+  sgRoll:pid=>{const g=sgG();return !!g&&sgRoll(g,pid)},sgStart:pid=>{const g=sgG();return !!g&&sgStart(g,pid)},sgSubmit:(pid,a)=>{const g=sgG();return !!g&&sgSubmit(g,pid,a)},sgUndo:pid=>{const g=sgG();return !!g&&sgUndo(g,pid)},sgChallenge:(pid,id)=>{const g=sgG();return !!g&&sgChallenge(g,pid,id)},sgVote:(pid,id,y)=>{const g=sgG();return !!g&&sgVote(g,pid,id,y)},sgNext:pid=>{const g=sgG();return !!g&&sgNext(g,pid)},
   bgShake:pid=>{const g=bgG();return !!g&&bgShake(g,pid)},bgStart:pid=>{const g=bgG();return !!g&&bgStart(g,pid)},bgSubmit:(pid,w)=>{const g=bgG();return !!g&&bgSubmit(g,pid,w)},bgChallenge:(pid,w)=>{const g=bgG();return !!g&&bgChallenge(g,pid,w)},bgVote:(pid,w,y)=>{const g=bgG();return !!g&&bgVote(g,pid,w,y)},bgNext:pid=>{const g=bgG();return !!g&&bgNext(g,pid)},
   tqBet:(pid,a,n,f)=>{const g=tqG();return !!g&&tqBet(g,pid,a,n,f)},
   tqDead:(pid,a,n)=>{const g=tqG();return !!g&&tqDead(g,pid,a,n)},
