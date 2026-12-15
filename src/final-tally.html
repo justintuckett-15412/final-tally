@@ -4444,7 +4444,12 @@ function lanLostBar(){if(LANUI)return '';
   if(S.screen!=='home'&&lkDropped()){const hg=lkHostGone();return `<div class="lanlost" role="alert"><span>⚠️ ${hg?'The host’s phone isn’t connected.':'This phone may have dropped out.'}</span><span class="lanlb">${hg?`<button class="btn sm" data-a="lktake">${LKSTOP==='take'?'Tap again to host':'👑 Host from here'}</button>`:''}<button class="btn sm primary" data-a="lkrejoin">🔄 Rejoin</button></span></div>`}
   if(!(LANLOST&&lkGuest()&&lanOn()))return '';return `<div class="lanlost" role="alert"><span>⚠️ Lost the host phone.${LKSTOP==='lantake'?' Everyone else taps Rejoin and pairs with this phone.':''}</span><span class="lanlb"><button class="btn sm" data-a="lantake">${LKSTOP==='lantake'?'Tap again to host':'👑 Host from here'}</button><button class="btn sm primary" data-a="lanjoin">✈️ Rejoin</button></span></div>`}
 /* offline host takeover: the host phone is gone for good, so this phone starts hosting from its own copy of the game; the others rejoin it */
-async function lanTakeover(){if(!window.FTLAN)return;const g=S.game||'ttr';try{FTLAN.stop()}catch(e){}window.FTLINK=window.FTLINK_NET;delete S.lk;LANLOST=false;save();toast('This phone is the host now. Everyone else taps Rejoin.');await lanHost(g)}
+async function lanTakeover(){if(!window.FTLAN)return;const g=S.game||'ttr',oldSeats=JSON.parse(JSON.stringify(LKSEATS||{})),oldMe=S.lk&&S.lk.me;
+  try{FTLAN.stop()}catch(e){}window.FTLINK=window.FTLINK_NET;delete S.lk;LANLOST=false;save();toast('This phone is the host now. Everyone else taps Rejoin.');await lanHost(g);
+  /* remember who was who: copy the old seats into the new game, so each phone lands back on its own player when it rejoins */
+  try{const hub=FTLAN.hub;if(!hub||hub.role!=='host'||!S.lk)return;const fb=FTLAN.hostFb(hub.st,hub.me),ids=act().map(p=>p.id);
+    await Promise.all(Object.entries(oldSeats).filter(([id,x])=>x&&x.dev&&ids.includes(id)&&id!==oldMe).map(([id,x])=>fb.set(['games',S.lk.code,'seats',id],{uid:x.dev,ready:!!x.ready,rd:x.rd||0,t:Date.now()})));
+    if(oldMe&&ids.includes(oldMe))await lkPick(oldMe)}catch(e){}render()}
 
 /* ---------- family sync (installed app only: window.FTSYNC comes from sync.js) ---------- */
 let SYNCMSG='',SYNCBUSY=false,SYNCPRE='',SYNCLEAVE=false,FTPEND=false;
