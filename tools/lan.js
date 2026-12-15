@@ -93,7 +93,7 @@ function startHost(){if(hub&&hub.role==='host')return hub;stop();const st=Store(
   function wirePeer(peer){const {pc,dc}=peer;
     dc.onopen=()=>{peer.open=true;peers.add(peer);(peer.q||[]).forEach(j=>{try{dc.send(j)}catch(x){}});peer.q=[];peer.onopen&&peer.onopen();ping();vHostPeer(peer)};
     const gone=()=>{if(!peers.has(peer))return;peers.delete(peer);peer.open=false;vHostGone(peer);peer.subs.forEach(u=>{try{u()}catch(e){}});peer.subs.clear();ping('lost')};
-    dc.onclose=gone;pc.onconnectionstatechange=()=>{if(['failed','closed','disconnected'].includes(pc.connectionState))gone()};
+    dc.onclose=gone;pc.onconnectionstatechange=()=>{const st=pc.connectionState;clearTimeout(peer.grace);if(st==='failed'||st==='closed')gone();else if(st==='disconnected')peer.grace=setTimeout(()=>{if(pc.connectionState!=='connected')gone()},GRACE)};
     dc.onmessage=async e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}const send=o=>{const j=JSON.stringify(o);try{if(dc.readyState==='open')dc.send(j);else (peer.q||(peer.q=[])).push(j)}catch(x){}};
       if(m.t==='hi'){peer.client=m.id;send({t:'hi',id:me,code:st.code()});return}
       if(m.t==='rtc'||m.t==='ice'){peer.rtc&&peer.rtc(m);return}
@@ -127,11 +127,13 @@ async function joinWith(text){const d=await unpack(text);if(d.type!=='offer')thr
         if(m.t==='ev'){const cb=subs.get(m.sid);if(cb)cb(m.ch,m.first,m.all,false);return}
         if(m.t==='evd'){const cb=subs.get(m.sid);if(cb)cb(m.d,false)}};
       dc.onclose=()=>{if(g.open){g.open=false;ping('lost')}}}});
-  pc.onconnectionstatechange=()=>{if(['failed','disconnected','closed'].includes(pc.connectionState)&&g.open){g.open=false;ping('lost')}};
+  pc.onconnectionstatechange=()=>{const st=pc.connectionState;clearTimeout(g.grace);const lost=()=>{if(g.open){g.open=false;ping('lost')}};if(st==='failed'||st==='closed')lost();else if(st==='disconnected')g.grace=setTimeout(()=>{if(pc.connectionState!=='connected')lost()},GRACE)};
   await pc.setRemoteDescription({type:'offer',sdp:d.sdp});await addCands(pc,d.sdp);await pc.setLocalDescription(await pc.createAnswer());await gathered(pc,4000);
   g.reply=await pack(pc.localDescription,'g'+String(d.tag||'').slice(1));g.noAddr=!hasAddress(pc.localDescription.sdp);g.addrs=addrs(pc.localDescription.sdp);g.hostAddrs=addrs(d.sdp);return g}
 
 function stop(){vStop(true);if(!hub)return;try{if(hub.role==='host')hub.peers.forEach(p=>{try{p.pc.close()}catch(e){}});else hub.pc.close()}catch(e){}if(hub.pending)try{hub.pending.pc.close()}catch(e){}hub=null}
+/* how long a phone may be away (switched apps, screen off) before it counts as gone; the browser itself gives up after about 30 seconds of silence */
+const GRACE=60000;
 const ping=why=>{try{window.lanPing&&window.lanPing(why)}catch(e){}};
 
 /* ---------------- voice chat over the same link ----------------
@@ -165,6 +167,7 @@ function vBroadcast(){if(hub&&hub.role==='host')hub.peers.forEach(q=>q.vsend&&q.
 function vMeta(sid,v,peer){if(v)V.who[sid]=v;else{delete V.who[sid];if(V.remote.has(sid)&&hub&&hub.role==='host'){vUnfwd(sid)}}vBroadcast()}
 function vGuestWire(g,pc){const send=o=>g.send(o);g.rtc=vNego(pc,send,true);pc.ontrack=e=>{const st=e.streams[0];if(st)vPlay(st);vEmit()}}
 async function vStart(pid){if(!hub)throw new Error('Link phones without internet first.');if(V.on)return;
+  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
   const mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
   V.mic=mic;V.on=true;V.muted=false;V.pid=pid;try{V.ac=V.ac||new (window.AudioContext||window.webkitAudioContext)();V.ac.resume()}catch(e){}
   V.els.forEach(a=>{a.muted=false;a.play().catch(()=>{})});vMeter(mic);
@@ -172,7 +175,7 @@ async function vStart(pid){if(!hub)throw new Error('Link phones without internet
   if(hub.role==='host'){V.who[mic.id]=meta;hub.peers.forEach(q=>vFwd(q,mic));vBroadcast()}
   else{mic.getAudioTracks().forEach(tr=>hub.pc.addTrack(tr,mic));try{hub.send({t:'vme',s:mic.id,v:meta})}catch(e){}}
   vEmit()}
-function vStop(quiet){if(!V.mic&&!V.on)return;const mic=V.mic;V.on=false;V.mic=null;V.lv={};
+function vStop(quiet){if(!V.mic&&!V.on)return;const mic=V.mic;V.on=false;V.mic=null;V.lv={};try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}
   if(mic){mic.getTracks().forEach(t=>t.stop());V.an.delete(mic.id);
     if(hub&&hub.role==='host'){delete V.who[mic.id];vUnfwd(mic.id);if(!quiet)vBroadcast()}
     else if(hub){try{hub.pc.getSenders().forEach(sd=>{if(sd.track&&mic.getTracks().includes(sd.track))try{hub.pc.removeTrack(sd)}catch(e){}})}catch(e){}if(!quiet)try{hub.send({t:'vme',s:mic.id,v:null})}catch(e){}}}
@@ -188,14 +191,14 @@ async function qrSvg(text){await loadScript('qr.js');const q=window.qrcode(0,'L'
   for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c+m} ${r+m}h1v1h-1z`;
   return `<svg class="lanqr" viewBox="0 0 ${n+2*m} ${n+2*m}" shape-rendering="crispEdges" role="img" aria-label="Pairing code"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`}
 /* camera scanner: uses the phone's built-in QR reader when it has one, otherwise a small reader that ships with the app */
-async function scan(video,onText,want){const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}},audio:false});
+async function scan(video,onText,want,facing){const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing||'environment',width:{ideal:1280}},audio:false});let flip=false;
   video.srcObject=stream;video.setAttribute('playsinline','');video.muted=true;await video.play().catch(()=>{});
   let det=null;try{if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code'))det=new BarcodeDetector({formats:['qr_code']})}catch(e){}
   if(!det)await loadScript('jsqr.js');
   const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});let live=true,busy=false;
   const tick=async()=>{if(!live)return;if(!busy&&video.readyState>=2){busy=true;try{let t=null;
       if(det){const r=await det.detect(video);if(r&&r[0])t=r[0].rawValue}
-      else{const w=video.videoWidth,h=video.videoHeight,s=Math.min(1,720/Math.max(w,h));cv.width=w*s|0;cv.height=h*s|0;cx.drawImage(video,0,0,cv.width,cv.height);
+      else{const w=video.videoWidth,h=video.videoHeight,s=Math.min(1,720/Math.max(w,h));cv.width=w*s|0;cv.height=h*s|0;flip=facing==='user'&&!flip;cx.setTransform(flip?-1:1,0,0,1,flip?cv.width:0,0);cx.drawImage(video,0,0,cv.width,cv.height);cx.setTransform(1,0,0,1,0,0);
         const r=window.jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'dontInvert'});if(r)t=r.data}
       if(t&&(want||/FT[01]/).test(t)){live=false;onText(t)}}catch(e){}busy=false}if(live)requestAnimationFrame(tick)};
   requestAnimationFrame(tick);
