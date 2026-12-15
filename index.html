@@ -3880,6 +3880,7 @@ function hapt(force){if(!force&&SET.haptic===false)return;try{if(!IOS&&navigator
   /* iOS 18+ gives a light tap when a switch control is toggled; a hidden one is toggled for each button press */
   if(IOS){if(!HAPT){const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';l.dataset.hapt='1';l.innerHTML='<input type="checkbox" switch tabindex="-1">';document.body.appendChild(l);HAPT=l}HAPT.click()}}catch(e){}}
 function vibe(pat){if(SET.vibe===false||IOS)return;try{navigator.vibrate&&navigator.vibrate(pat)}catch(e){}}
+document.addEventListener('click',()=>{if(typeof HSSCROLL!=='undefined'&&!DRAGT){HSSCROLL=0;HSTOUCH=false}},true);
 document.addEventListener('click',e=>{if(e.target.closest('[data-hapt]'))return;const b=e.target.closest('button,[data-a],.btn,input[type=checkbox],select');if(b&&!b.disabled)hapt()},true);
 function finalSound(){
   try{const w=ranking().list.filter(x=>x.rank===1).map(x=>x.p),me=S.lk&&S.lk.me?act().find(p=>p.id===S.lk.me):SET.me&&act().find(p=>nm(p).toLowerCase()===SET.me.toLowerCase());vibe(me&&!w.includes(me)?[350]:[70,60,70,60,140])}catch(e){}
@@ -28223,6 +28224,7 @@ function fcAct(a,b,k){const g=fcG();if(!g)return;
   if(a==='fcpungroup'){const gs=FCARR[V.id]||[];gs.splice(+b.dataset.i,1);return}
   if(g.turn!==V.id){toast(`It’s ${nmid(g.turn)}’s turn.`);return}
   if(a==='fcpundo'){FCSEL=[];if(lkq('fcBack',V.id))vibe(10);else toast('Too late to go back.');return}
+  if(a==='fcptake'&&g.drew){const h=g.h[V.id]||[],sel=FCSEL.filter(c=>h.includes(c));if(sel.length===1)return fcAct('fcpdisc',{dataset:{c:sel[0]}},k);toast(sel.length?'Pick just one card to discard.':'Tap a card in your hand, then the discard pile.');return}
   if(a==='fcpdeck'||a==='fcptake'){if(g.drew){toast('Now pick a card to discard.');return}FCSEL=[];if(lkq('fcDraw',V.id,a==='fcptake'?'disc':'deck'))vibe(12);return}
   if(a==='fcpdisc'||a==='fcpout'){if(!g.drew){toast('Draw a card first.');return}const c=b.dataset.c;FCSEL=[];if(lkq('fcDisc',V.id,c,a==='fcpout'?1:0)){vibe(a==='fcpout'?[20,40,20]:15);if(!S.lk&&fcHumans().length>1)FCVIEW=null}return}}
 /* Five Crowns: drag your loose cards to put your hand in your own order */
@@ -28453,6 +28455,7 @@ function pzAct(a,b,k){const g=pzG();if(!g)return;
   if(a==='pzpundo'){PZSEL=[];PZPEND=null;if(lkq('pzBack',V.id))vibe(10);else toast('Too late to go back.');return}
   if(a==='pzppass'){if(lkq('pzPass',V.id,k))vibe([15,30,15]);return}
   if(a==='pzptakeskip'){if(lkq('pzTakeSkip',V.id))vibe(15);if(!S.lk&&pzHumans().length>1)PZVIEW=null;return}
+  if(a==='pzptake'&&g.drew){const h=g.h[V.id]||[],sel=PZSEL.filter(c=>h.includes(c));if(sel.length===1)return pzAct('pzpdisc',{dataset:{c:sel[0]}},k);toast(sel.length?'Pick just one card to discard.':'Tap a card in your hand, then the discard pile.');return}
   if(a==='pzpdeck'||a==='pzptake'){if(g.drew){toast('You already drew. Now play or discard.');return}if(a==='pzptake'&&pzS(pzTop(g)||'')){toast('A Skip can’t be picked up.');return}PZSEL=[];if(lkq('pzDraw',V.id,a==='pzptake'?'disc':'deck'))vibe(12);return}
   if(!g.drew){toast('Draw a card first.');return}
   if(a==='pzplay'){const spec=pzSpec(g.on[V.id]),h=g.h[V.id];let groups;if(!PTX().help||PTX().arr==='self')groups=(PZSTAGE[V.id]||[]).slice(0,spec.length);else{const s=pzSolve(h,spec);groups=s&&s.map(x=>x.c)}
@@ -31587,6 +31590,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='406ad3';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='a51149';</script>
 </body>
 </html>
