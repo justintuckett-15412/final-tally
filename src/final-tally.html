@@ -17091,7 +17091,7 @@ function cnMove(g,pid,mv){if(!g||!mv)return false;const t=g.shared===pid&&g.phas
     if(t!==g.turn||g.spy[t]===pid)return false;
     if(mv.a==='vote'){const v=mv.i;if(v===null||v===undefined){delete g.votes[pid];g.n++;return true}
       if(v==='end'){if(!cnCanEnd(g))return false}else{const i=+v;if(!(i>=0&&i<25)||g.rev[i])return false}
-      g.votes[pid]=v==='end'?'end':+v;g.n++;return true}
+      g.votes[pid]=v==='end'?'end':+v;if(v==='end'&&mv.go&&cnAgree(g)==='end'){if(!cnApply(g,'end',pid))return false}g.n++;return true}
     if(mv.a==='confirm'){const v=cnAgree(g);if(v===null)return false;if(!cnApply(g,v,pid))return false;g.n++;return true}
     if(mv.a==='push'){cnFixCap(g);if(g.cap[t]!==pid)return false;const v=cnPushable(g);if(v===null)return false;if(!cnApply(g,v,pid))return false;g.n++;return true}
     if(mv.a==='nudge'){const to=cnOps(g,t).filter(p=>p!==pid&&(g.votes[p]===undefined||g.votes[p]===null));if(!to.length)return false;g.nudge={k:(g.nudge?g.nudge.k:0)+1,by:pid,to,at:Date.now()};g.n++;return true}
@@ -17272,7 +17272,7 @@ function cnUiAct(a,b,k){const g=cnGg();if(!g)return;const V=cnViewer(),R=cnRole(
       if(!cnLinked()){CNPICK=i;return}
       if(!R.op||g.turn!==R.t){toast(R.spy?'Spymasters don’t guess. Your team taps the words.':'It’s the other team’s turn.');return}
       mv({a:'vote',i:g.votes[V.id]===i?null:i});return}
-    case 'cnuend':{if(!cnLinked()){mv({a:'stop'});return}mv({a:'vote',i:g.votes[V&&V.id]==='end'?null:'end'});return}
+    case 'cnuend':{if(!cnLinked()){mv({a:'stop'});return}mv({a:'vote',i:g.votes[V&&V.id]==='end'?null:'end',go:1});return}
     case 'cnuconfirm':mv({a:'confirm'});return;
     case 'cnunum':CNNUM=+k;return;
     case 'cnupanel':CNPANEL=!CNPANEL;return;
@@ -17318,7 +17318,7 @@ function cnVoteHtml(g,V,R){if(g.phase!=='guess'||!R.t||g.turn!==R.t)return '';co
   const rows=O.map(p=>{const q=act().find(x=>x.id===p);return `<span class="cnv" style="${q?pc(q.color):''}"><b>${p===cap?'⭐':''}${esc(cnName(p))}</b> ${lab(g.votes[p])}</span>`}).join('');
   const can=R.op&&agree!==null,push=!can&&V&&V.id===cap?cnPushable(g):null,missing=O.filter(p=>g.votes[p]===undefined||g.votes[p]===null),others=missing.filter(p=>!V||p!==V.id);
   const nudgeOK=R.op&&others.length&&!(g.nudge&&Date.now()-g.nudge.at<10000&&g.nudge.by===(V&&V.id));
-  return `<div class="cnvotebar"><div class="cnvs">${rows}</div>${R.op?`<div class="cnvbtns">${cnCanEnd(g)?`<button class="btn${mine==='end'?' primary':''}" data-a="cnuend" aria-label="Vote to stop guessing">🛑 Stop</button>`:''}${push!==null?`<button class="btn primary cnconfirm" data-a="cnupush">⭐ ${push==='end'?'Stop guessing':'Reveal '+esc(g.words[push])}</button>`:`<button class="btn primary cnconfirm" data-a="cnuconfirm" ${can?'':'disabled'}>${can?(agree==='end'?'✓ Stop guessing':`✓ Reveal ${esc(g.words[agree])}`):'✓ Confirm'}</button>`}</div>
+  return `<div class="cnvotebar"><div class="cnvs">${rows}</div>${R.op?`<div class="cnvbtns">${cnCanEnd(g)?(O.every(p=>p===(V&&V.id)||g.votes[p]==='end')&&mine!=='end'?`<button class="btn" data-a="cnuend">🛑 Stop guessing</button>`:`<button class="btn${mine==='end'?' primary':''}" data-a="cnuend" aria-label="Vote to stop guessing">${mine==='end'?'🛑 Voted stop':'🛑 Vote stop'}</button>`):''}${push!==null?`<button class="btn primary cnconfirm" data-a="cnupush">⭐ ${push==='end'?'Stop guessing':'Reveal '+esc(g.words[push])}</button>`:`<button class="btn primary cnconfirm" data-a="cnuconfirm" ${can?'':'disabled'}>${can?(agree==='end'?'✓ Stop guessing':`✓ Reveal ${esc(g.words[agree])}`):'✓ Confirm'}</button>`}</div>
     <div class="cnvhint"><span class="rlab">${mine===undefined?'Tap a word on the board to vote.':can?'Everyone agrees.':push!==null?`You’re captain: push it through without waiting for ${others.map(p=>esc(cnName(p))).join(', ')||'everyone'}.`:O.length>1?`Waiting for ${missing.map(p=>esc(cnName(p))).join(', ')||'everyone to pick the same word'}.`:''}</span>${others.length&&R.op?`<button class="btn sm cnnudge" data-a="cnunudge" ${nudgeOK?'':'disabled'}>🔔 Nudge</button>`:''}</div>`:'<p class="rlab cnvhint">Your team is voting.</p>'}</div>`}
 
 function cnPanelMode(g,V,R){if(!g||g.phase==='teams'&&!cnLinked()||cnBig())return '';
