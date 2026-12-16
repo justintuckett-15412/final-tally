@@ -25927,6 +25927,7 @@ function qkB(p,r){const X=QKX(),R=(p.qk||[])[r],o={vp:0,ruby:0,drop:0,rolls:0,no
       else{const {left,right}=qkNbrs(p),a=me>get(left,'bk'),b=me>get(right,'bk');if(a||b){o.drop++;if(a&&b){o.ruby++;o.notes.push('more black than both neighbors: droplet + ruby')}else o.notes.push('more black than a neighbor: droplet')}}}}
   else if(bk==='hLeft'){const {left}=qkNbrs(p),lb=get(left,'bk');if(lb){o.ruby+=lb;o.notes.push(`${nm(left)} has ${lb} of your black chips: +${lb} ruby`)}if(R.bl){o.ruby++;o.notes.push('black chip last or next-to-last: +1 ruby')}}
   else if(bk==='hFar'){const f=q=>{const v=((q.qk||[])[r]||{}).bf;return v===null||v===undefined||v===''?-1:+v},me=f(p);if(me>=0){const all=[...new Set(P.map(f).filter(v=>v>=0))].sort((a,b)=>b-a);if(me===all[0]){o.drop++;o.notes.push('furthest black chip: droplet')}else if(me===all[1]){o.ruby++;o.notes.push('second-furthest black chip: ruby')}}}
+  if(R.w7){o.drop++;o.notes.push('whites exactly 7: droplet')}
   const gr=qkBook('green'),gl=get(p,'gl');
   if(gl){if(gr==='g1'){o.ruby+=gl;o.notes.push(`${gl} green last/next-to-last: +${gl} ruby`)}else if(gr==='g2')o.notes.push(`${gl} green last/next-to-last: take ${gl} free chip${gl>1?'s':''}`);else if(gr==='g4')o.notes.push(`may pay up to ${gl} rub${gl>1?'ies':'y'} to move the droplet`);else if(gr==='hNext')o.notes.push('start next round with a chip already in the pot');else if(gr==='hDie'){o.rolls+=gl;o.notes.push(`roll the bonus die ${gl} time${gl>1?'s':''}`)}}
   const pu=qkBook('purple');
@@ -26178,7 +26179,7 @@ function qpEval(g){const r=g.r,P=act();g.phase='eval';
       if(qpBook('green')==='hNext')L.nx=last2.filter(x=>qpKx(x)==='g').map(qpVx);
       if((L.aside||[]).length){L.bag.push(...L.aside);L.aside=[]}if((L.ha||[]).length){L.bag.push(...L.ha);L.ha=[]}}
     if(gs){const lx=L.pot[L.pot.length-1];lx.from=lx.at;lx.at=Math.min(QKSPOON-1,lx.at+gs);lx.push=gs}
-    if(qkCid(r)==='seasoned'&&!L.ex&&L.ws===7){L.drop++;gLog(g,`${nmid(pid)}: exactly 7 whites, droplet moves`,'💧')}
+    R.w7=qkCid(r)==='seasoned'&&!L.ex&&L.ws===7?1:0;if(R.w7)gLog(g,`${nmid(pid)}: whites total exactly 7, droplet moves 1`,'💧');
     L.done=false;L.buy=[]});
   if(qkCid(r)==='schaden')g.ps.forEach(pid=>{const L=g.pl[pid],p=P.find(q=>q.id===pid);if(!p||!L.ex)return;const {left}=qkNbrs(p);if(left&&left!==p&&g.pl[left.id]){g.pl[left.id].sch=(g.pl[left.id].sch||0)+1;gLog(g,`${nm(p)}’s pot exploded: ${nm(left)} gets a free 2-chip`,'😈')}});
   /* the bonus die */
