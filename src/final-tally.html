@@ -30534,10 +30534,15 @@ const hsKey=el=>{let k=el.tagName+'.'+[...el.classList].filter(c=>!/^(on|sel|mor
 function hsKeep(){const out={},app=document.getElementById('app');if(!app)return out;app.querySelectorAll('*').forEach(el=>{if(el.scrollLeft>0&&el.scrollWidth>el.clientWidth+2){const k=hsKey(el);out[k]=out[k]||[];out[k].push(el.scrollLeft)}else if(el.scrollWidth>el.clientWidth+2){const k=hsKey(el);out[k]=out[k]||[];out[k].push(0)}});return out}
 function hsRestore(m){if(!m)return;const seen={};document.getElementById('app').querySelectorAll('*').forEach(el=>{if(el.scrollWidth<=el.clientWidth+2)return;const k=hsKey(el);if(!m[k])return;const i=seen[k]=(seen[k]||0);seen[k]++;const v=m[k][i];if(v)el.scrollLeft=v})}
 /* up-and-down boxes (pick lists, sheets, trays) keep their place when the screen redraws, instead of jumping back to the top */
-const vsKey=el=>{const sh=el.closest('.sheet,[role=dialog]'),h=sh&&sh.querySelector('h2,h3');return hsKey(el)+'|'+(h?h.textContent.trim().slice(0,40):'')};
+const vsHead=el=>{const sh=el.closest('.sheet,[role=dialog]'),h=sh&&sh.querySelector('h2,h3');return h?h.textContent.replace(/\d+/g,'#').trim().slice(0,40):''};
+const vsKey=el=>hsKey(el)+'|'+vsHead(el);
+/* looser match when a box's classes change as you pick (e.g. "full"): tag + first class + its heading */
+const vsLoose=el=>el.tagName+'.'+(el.classList[0]||'')+'|'+vsHead(el);
 const vsSkip=el=>el.matches('.chlist,[aria-live]')||el===document.getElementById('app');
-function vsKeep(){const out={},app=document.getElementById('app');if(!app)return out;app.querySelectorAll('*').forEach(el=>{if(el.scrollHeight<=el.clientHeight+2||vsSkip(el))return;const k=vsKey(el);(out[k]=out[k]||[]).push(el.scrollTop)});return out}
-function vsRestore(m){if(!m)return;const seen={};document.getElementById('app').querySelectorAll('*').forEach(el=>{if(el.scrollHeight<=el.clientHeight+2||vsSkip(el))return;const k=vsKey(el);if(!m[k])return;const i=seen[k]=(seen[k]||0);seen[k]++;const v=m[k][i];if(v&&!el.scrollTop)el.scrollTop=v})}
+const vsCan=el=>el.scrollHeight>el.clientHeight+2&&!vsSkip(el);
+function vsKeep(){const out={},lo={},app=document.getElementById('app');if(!app)return {out,lo};app.querySelectorAll('*').forEach(el=>{if(!vsCan(el))return;const k=vsKey(el),l=vsLoose(el);(out[k]=out[k]||[]).push(el.scrollTop);(lo[l]=lo[l]||[]).push(el.scrollTop)});return {out,lo}}
+function vsRestore(m){if(!m||!m.out)return;const seen={},seenL={};document.getElementById('app').querySelectorAll('*').forEach(el=>{if(!vsCan(el))return;const k=vsKey(el),l=vsLoose(el);const il=seenL[l]=(seenL[l]||0);seenL[l]++;let v;
+  if(m.out[k]){const i=seen[k]=(seen[k]||0);seen[k]++;v=m.out[k][i]}else if(m.lo[l])v=m.lo[l][il];if(v&&!el.scrollTop)el.scrollTop=v})}
 let HSTOUCH=false,HSSCROLL=0,HSDEFER=false;
 /* only while a sideways row is actually moving (a finger dragging it, or its glide afterwards) — taps and long-presses are not delayed */
 document.addEventListener('touchstart',()=>{HSTOUCH=true},{passive:true});
