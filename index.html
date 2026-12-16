@@ -17144,7 +17144,7 @@ const CNX=()=>{if(!S.cnx)S.cnx={...CNDEF};const X=S.cnx;for(const k in CNDEF)if(
 function cnSaved(){let x=null;try{x=JSON.parse(localStorage.getItem(KEY+'.cnx'))}catch(e){}return Object.assign({...CNDEF},x||{})}
 function cnKeep(){if(S.demo)return;try{localStorage.setItem(KEY+'.cnx',JSON.stringify(CNX()))}catch(e){}}
 const cnPlayOn=()=>S.game==='codenames'&&!!CNX().play;
-const cnGg=()=>S.cng||null;
+const cnGg=()=>lkG('cng');
 const cnRes2=()=>!S.lk||S.demo||lkHost();
 const cnLinked=()=>!!(S.lk&&!S.demo);
 function cnFresh(){return {game:'codenames',screen:'map',map:'codenames',rules:{},started:false,active:0,picks:{},hr:0,cnx:cnSaved(),cnrec:{},players:CARC_COLORS.map((c,i)=>newPlayer('',c,i<4))}}
@@ -17226,7 +17226,7 @@ const cnSeesKey=(g,V)=>g.phase==='done'||!cnBig()&&(cnLinked()?!!(V&&cnRole(g,V)
 function cnTile(g,i,V,R){const w=g.words[i],r=g.rev[i],c=g.key[i],key=cnSeesKey(g,V),me=R.op&&g.turn===R.t&&g.phase==='guess';
   const voters=R.t&&g.turn===R.t?cnOps(g,R.t).filter(p=>g.votes[p]===i):[];
   const mi=!r&&g.phase==='clue'&&CNMEANT.includes(i)&&cnMeanMode(g,V,R),en=g.phase==='enemy'&&!r&&c==='b'&&(cnLinked()?R.spy:CNPEEK);
-  const cls=['cnt',r?'rev k-'+c:key?'key k-'+c:'',me&&!r||en||cnMeanMode(g,V,R)&&!r&&c===g.turn?'tap':'',mi?'meant':'',V&&g.votes[V.id]===i?'myvote':'',r&&g.lastRev&&g.lastRev.i===i&&Date.now()-g.lastRev.at<900?'flip':''].filter(Boolean).join(' ');
+  const cls=['cnt',r?'rev k-'+c:key?'key k-'+c:'',me&&!r||en||cnMeanMode(g,V,R)&&!r&&c===g.turn?'tap':'',mi?'meant':'',V&&g.votes[V.id]===i?'myvote':'',r&&cnFlipNow(g,i)?'flip':''].filter(Boolean).join(' ');
   const lab=r?`${w}: ${c==='x'?'assassin':c==='n'?'bystander':CNT[c]+' agent'}`:key?`${w} (${c==='x'?'assassin':c==='n'?'bystander':CNT[c]})`:w;
   return `<button class="${cls}" data-a="cnutap" data-k="${i}" aria-label="${esc(lab)}" ${r?'aria-disabled="true"':''}>${r?`<span class="cnface">${c==='x'?cnIm('cn-assassin','assassin'):c==='n'?cnIm('cn-bystander','bystander'):cnIm(cnTI('cn-agent',c),'agent')}</span>`:''}<span class="cnw">${esc(w)}</span>${key&&!r&&c==='x'?'<span class="cnx" aria-hidden="true">☠️</span>':''}${voters.length?`<span class="cnvotes">${voters.map(p=>{const q=act().find(x=>x.id===p);return `<i style="${q?pc(q.color):''}" title="${esc(cnName(p))}">${esc((q?nm(q):'?').slice(0,1))}</i>`}).join('')}</span>`:''}</button>`}
 /* the spymaster giving a clue can tap their own team's words to mark what they mean */
@@ -17360,7 +17360,10 @@ function cnVoteHtml(g,V,R){if(g.phase!=='guess'||!R.t||g.turn!==R.t)return '';co
 function cnPanelMode(g,V,R){if(!g||g.phase==='teams'&&!cnLinked()||cnBig())return '';
   if(!cnLinked())return g.phase==='clue'?'clue':g.phase==='guess'?'solo':'';
   if(!V||!R.t)return '';if(g.phase==='clue'&&R.spy&&g.turn===R.t)return 'clue';return 'chat'}
-let CNNUDGE=null;
+let CNNUDGE=null,CNFLIP={gid:null,t:{}};
+/* flip a word the first time THIS phone sees it revealed (not by the host's clock), so a slow phone still sees the flip once, and never twice */
+function cnFlipNow(g,i){if(CNFLIP.gid!==g.gid){CNFLIP={gid:g.gid,t:{}};g.rev.forEach((v,j)=>{if(v)CNFLIP.t[j]=0})}
+  if(!(i in CNFLIP.t))CNFLIP.t[i]=Date.now();return Date.now()-CNFLIP.t[i]<650}
 function cnNudgeFx(g,V){const n=g&&g.nudge;if(!n||!V)return;const key=g.gid+':'+n.k;if(CNNUDGE===null){CNNUDGE=Date.now()-n.at>15000?key:'';}if(CNNUDGE===key)return;CNNUDGE=key;if(n.to.includes(V.id)&&g.phase==='guess'){toast(`🔔 ${cnName(n.by)} is waiting for your vote. Tap a word on the board.`);vibe([60,60,60])}}
 function cnFx(){let L=document.getElementById('cnfx');const g=S.game==='codenames'&&cnPlayOn()&&S.started&&!S.demo&&S.screen==='score'?cnGg():null;
   const V=g?cnViewer():null,R=g?cnRole(g,V):{};try{if(g)cnNudgeFx(g,V)}catch(e){}
@@ -31731,6 +31734,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='5c39f6';window.FT_VER='3.635';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='240736';window.FT_VER='3.636';</script>
 </body>
 </html>

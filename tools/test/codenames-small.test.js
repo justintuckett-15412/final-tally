@@ -14,16 +14,17 @@ async function setup(browser,names,variant){const PG=[];for(const n of names)PG.
     ok('Play together: one team (Red goes first) and its own team screen',t0.v==='coop'&&t0.start==='r'&&t0.ui,t0);
     await H.evaluate(()=>document.querySelector('[data-a="cnubegin"]').click());await W(1500);
     const g=await H.evaluate(()=>({spy:S.cng.spy.r,key:S.cng.key}));const spy=pgOf(g.spy),op=pgOf(ids.find(p=>p!==g.spy));
-    let enemyOK=null,stopOK=null,n=0;
+    let enemyOK=null,stopOK=null,fastOK=null,n=0;
     while(n++<60){const st=await H.evaluate(()=>({ph:S.cng.phase,rev:S.cng.rev}));if(st.ph==='done')break;
       if(st.ph==='clue'){await spy.evaluate(n=>{const i=document.getElementById('cnclue');i.value='qz'+n;document.querySelector('[data-a="cnunum"][data-k="1"]').click();document.querySelector('button[form="cnclueform"]').click()},n);await W(1100);continue}
       if(st.ph==='enemy'){const i=g.key.findIndex((c,i)=>c==='b'&&!st.rev[i]);const deny=await op.evaluate(i=>{document.querySelector(`.cngrid [data-a="cnutap"][data-k="${i}"]`).click();return true},i);await W(800);
         const still=await H.evaluate(()=>S.cng.phase);await spy.evaluate(i=>document.querySelector(`.cngrid [data-a="cnutap"][data-k="${i}"]`).click(),i);await W(1100);
         const after=await H.evaluate(i=>({ph:S.cng.phase,r:S.cng.rev[i]}),i);if(enemyOK===null)enemyOK=still==='enemy'&&after.r==='b'&&['clue','done'].includes(after.ph);continue}
-      if(stopOK===null&&await op.evaluate(()=>cnCanEnd(S.cng))){const lab=await op.evaluate(()=>{const b=document.querySelector('#cnfx [data-a="cnuend"]');if(!b)return null;const t=b.innerText;b.click();return t});await W(1200);
-        const ph=await H.evaluate(()=>S.cng.phase);stopOK={lab,ph};continue}
+      if(stopOK===null&&await op.evaluate(()=>S.cng.phase==='guess'&&cnCanEnd(S.cng))){const lab=await op.evaluate(()=>{const b=document.querySelector('#cnfx [data-a="cnuend"]');if(!b)return null;const t=b.innerText;b.click();return t});if(lab){for(let k=0;k<20&&await H.evaluate(()=>S.cng.phase)==='guess';k++)await W(200);
+        const ph=await H.evaluate(()=>S.cng.phase);stopOK={lab,ph};continue}}
       const L=g.key.map((c,i)=>i).filter(i=>!st.rev[i]),pick=n%3===0?L.find(i=>g.key[i]==='n')??L[0]:L.find(i=>g.key[i]==='r')??L[0];
-      await op.evaluate(i=>document.querySelector(`.cngrid [data-a="cnutap"][data-k="${i}"]`).click(),pick);await W(900);await op.evaluate(()=>{const b=document.querySelector('#cnfx .cnconfirm');if(b&&!b.disabled)b.click()});await W(1100)}
+      for(let k=0;k<30&&!(await op.evaluate(n=>S.cng.phase==='guess'&&(S.cng.hist||[]).length>=1,0));k++)await W(200);await op.evaluate(i=>document.querySelector(`.cngrid [data-a="cnutap"][data-k="${i}"]`).click(),pick);if(fastOK===null){fastOK=await op.evaluate(()=>({lk:S.lk&&S.lk.role,pend:lkPending().length}));fastOK=null;await W(120);fastOK=await op.evaluate(i=>!!document.querySelector(`.cngrid [data-k="${i}"].myvote`)||!!document.querySelector(`.cngrid .cnt.myvote`),pick)}await W(900);await op.evaluate(()=>{const b=document.querySelector('#cnfx .cnconfirm');if(b&&!b.disabled)b.click()});await W(1100)}
+    ok('Slow connection: your vote shows on your phone right away, before the host answers',fastOK===true,fastOK);
     ok('One guesser: one tap on 🛑 Stop guessing ends the turn (no second button)',stopOK&&/Stop guessing/.test(stopOK.lab)&&stopOK.ph!=='guess',stopOK);
     ok('Play together: after your turn, only the spymaster covers one of the other team’s words, then it’s your turn again',enemyOK===true,enemyOK);
     const fin=await H.evaluate(()=>({ph:S.cng.phase,win:S.cng.win,score:S.cng.score,left:cnLeft(S.cng,'b'),txt:(document.querySelector('.cndone')||{}).innerText||''}));
