@@ -4022,7 +4022,7 @@ function lkUnflat(flat){const o={};Object.keys(flat).sort().forEach(p=>{const ks
 function lkKeys(a){for(let i=a.length-1;i>=0;i--){const e=a[i];if(!e||typeof e!=='object'||e._k!=null)continue;const older=i+1<a.length&&a[i+1]&&a[i+1]._k!=null?a[i+1]._k:0;
   let newer=null;for(let j=i-1;j>=0;j--)if(a[j]&&a[j]._k!=null){newer=a[j]._k;break}e._k=newer!=null&&newer>older?(older+newer)/2:older+1+Math.random()/1000}}
 const lkSort=a=>a.sort((x,y)=>(y._k||0)-(x._k||0)||String(x.id).localeCompare(String(y.id)));
-function lkSplit(){const main={},items={},arrs=[];for(const k in S){if(k==='players'||LKLOCAL.includes(k)||k==='_lkarr')continue;
+function lkSplit(){/* the host's current round (S.hr stays on each phone) goes along too, so a phone that takes over keeps the round (Dec 16: Rage went back to round 1) */if(S.lk&&S.lk.role==='host')S.hrH=S.hr||0;const main={},items={},arrs=[];for(const k in S){if(k==='players'||LKLOCAL.includes(k)||k==='_lkarr')continue;
     if(LKITEMS.includes(k)&&Array.isArray(S[k])){arrs.push(k);lkKeys(S[k]);S[k].forEach(e=>{if(e&&e.id)items[k+'~'+e.id]=stable(e)});continue}main[k]=S[k]}
   if(arrs.length)main._lkarr=arrs;
   return {m:lkFlat(main,'',0,{}),order:S.players.map(p=>p.id),ps:Object.fromEntries(S.players.map(p=>[p.id,stable(p)])),items}}
@@ -4073,7 +4073,7 @@ function lkGone(id){const s=LKSEATS[id];if(!s||!s.dev||!window.FTLINK)return fal
 const lkHostGone=()=>lkGuest()&&!S.lk.lan&&LKHOSTSEEN>0&&Date.now()-LKHOSTSEEN>LKSTALE;
 /* switch this phone between host and guest (another phone took over, or this one did) */
 function lkTakeHtml(){return lkHostGone()?`<div class="panel lkwarn" style="padding:10px 12px;margin:8px 0;display:grid;gap:8px;border:2px solid var(--bad)"><span class="rlab">⚠️ <b>The host’s phone isn’t connected.</b> If it died or closed the app, this phone can take over and keep the game going.</span><button class="btn${LKSTOP==='take'?' primary':''}" data-a="lktake">${LKSTOP==='take'?'Tap again to take over':'Take over hosting'}</button></div>`:''}
-function lkBecome(role){if(!S.lk)return;if(role==='host'){S.lk.role='host';try{localStorage.removeItem(KEY+'.lkon');localStorage.removeItem(KEY+'.linked');CURG=S.game||'ttr';localStorage.setItem('finaltally.cur',CURG)}catch(e){}LKHOSTDEV=window.FTLINK.dev();LKHOSTSEEN=Date.now();save();toast('This phone is the host now.')}
+function lkBecome(role){if(!S.lk)return;if(role==='host'){if(typeof S.hrH==='number')S.hr=S.hrH;S.lk.role='host';try{localStorage.removeItem(KEY+'.lkon');localStorage.removeItem(KEY+'.linked');CURG=S.game||'ttr';localStorage.setItem('finaltally.cur',CURG)}catch(e){}LKHOSTDEV=window.FTLINK.dev();LKHOSTSEEN=Date.now();save();toast('This phone is the host now.')}
   else{S.lk.role='guest';try{localStorage.setItem(KEY+'.lkon','1')}catch(e){}LKMUTE=true;save();LKMUTE=false;toast('Another phone took over hosting.')}render()}
 /* ---------- linking phones first, on the home screen ('linkup'), then inviting them into a game ---------- */
 let LKINVG=-1,LKSITG=-1;
@@ -4479,7 +4479,7 @@ function lanLostBar(){if(LANUI)return '';
   if(!(LANLOST&&lkGuest()&&lanOn()))return '';return `<div class="lanlost" role="alert"><span>⚠️ Lost the host phone.${LKSTOP==='lantake'?' Everyone else taps Rejoin and pairs with this phone.':''}</span><span class="lanlb"><button class="btn sm" data-a="lantake">${LKSTOP==='lantake'?'Tap again to host':'👑 Host from here'}</button><button class="btn sm primary" data-a="lanjoin">✈️ Rejoin</button></span></div>`}
 /* offline host takeover: the host phone is gone for good, so this phone starts hosting from its own copy of the game; the others rejoin it */
 async function lanTakeover(){if(!window.FTLAN)return;const g=S.game||'ttr',oldSeats=JSON.parse(JSON.stringify(LKSEATS||{})),oldMe=S.lk&&S.lk.me;
-  try{FTLAN.stop()}catch(e){}window.FTLINK=window.FTLINK_NET;delete S.lk;LANLOST=false;save();toast('This phone is the host now. Everyone else taps Rejoin.');await lanHost(g);
+  try{FTLAN.stop()}catch(e){}window.FTLINK=window.FTLINK_NET;if(typeof S.hrH==='number')S.hr=S.hrH;delete S.lk;LANLOST=false;save();toast('This phone is the host now. Everyone else taps Rejoin.');await lanHost(g);
   /* remember who was who: copy the old seats into the new game, so each phone lands back on its own player when it rejoins */
   try{const hub=FTLAN.hub;if(!hub||hub.role!=='host'||!S.lk)return;const fb=FTLAN.hostFb(hub.st,hub.me),ids=act().map(p=>p.id);
     await Promise.all(Object.entries(oldSeats).filter(([id,x])=>x&&x.dev&&ids.includes(id)&&id!==oldMe).map(([id,x])=>fb.set(['games',S.lk.code,'seats',id],{uid:x.dev,ready:!!x.ready,rd:x.rd||0,t:Date.now()})));
