@@ -97,6 +97,8 @@ const {mk,W,ok,done,chromium}=require('./link.js');
   const mt=await TV.evaluate(w=>{const m=document.querySelector('.cnmeant');return !!m&&w.every(x=>m.innerText.includes(x))},mine2w);
   ok('What I meant: after the game every screen shows the words each clue meant',mt,mt);
   ok('A whole game: clues, votes and reveals until a team wins; every phone shows the winner and the whole key',fin.every(Boolean),{fin,acts});
+  {const cv=[];for(const p of PG)cv.push(await p.evaluate(()=>{const A=document.querySelector('.actions'),L=document.getElementById('cnfx');if(!A||!L)return 'n/a';const a=A.getBoundingClientRect(),l=L.querySelector('.cnsheet').getBoundingClientRect();return a.bottom<=l.top+1&&a.top>=0}));
+    ok('Game over: the bottom buttons sit above the team chat bar, not behind it',cv.every(x=>x===true||x==='n/a')&&cv.some(x=>x===true),cv)}
   if(process.env.MATCH==='0'){const vv=[];for(let i=0;i<3;i++){let r=null;for(let k=0;k<20&&!r;k++){r=await PG[i].evaluate(()=>{const b=document.querySelector('.cndone [data-a="cnumvote"][data-k="more"]');if(!b)return null;b.click();return 1});if(!r)await W(300)}vv.push(r);await W(900)}
     const vs=await H.evaluate(()=>({ph:S.cng.phase,no:S.cng.match.no,votes:S.cng.match.votes,over:S.cng.match.over}));if(process.env.VERBOSE)console.log(vv,vs);
     const nx=await H.evaluate(()=>({ph:S.cng.phase,no:S.cng.match.no,ok:!!document.querySelector('.cnteams')}));

@@ -2350,6 +2350,7 @@ html.dark .dwloc::before,html.dark .dwcol::before{opacity:.18}
 .cndone{text-align:center;border-top:6px solid #999}.cndone.t-r{border-top-color:#d64541}.cndone.t-b{border-top-color:#2f6fd6}
 .cnown{width:100%;box-sizing:border-box;font-size:16px;border-radius:10px;border:1px solid var(--line);padding:8px;background:var(--bg);color:inherit;margin-top:4px}
 html[style*="--cnpad"] #app{padding-bottom:var(--cnpad)}
+html[style*="--cnh"] .actions{bottom:var(--cnh);padding-bottom:10px;z-index:51;box-shadow:0 -3px 10px rgba(0,0,0,.08)}
 .cnlayer{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:center;pointer-events:none}
 .cnsheet{pointer-events:auto;width:100%;max-width:640px;background:var(--bg);border-top:4px solid #999;border-radius:14px 14px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.18);padding:4px 8px calc(6px + env(safe-area-inset-bottom,0px));box-sizing:border-box;max-height:42vh;display:flex;flex-direction:column}
 .cnlayer.t-r .cnsheet{border-top-color:#d64541}.cnlayer.t-b .cnsheet{border-top-color:#2f6fd6}
@@ -17329,7 +17330,7 @@ function cnFx(){let L=document.getElementById('cnfx');const g=S.game==='codename
   const V=g?cnViewer():null,R=g?cnRole(g,V):{};try{if(g)cnNudgeFx(g,V)}catch(e){}
   const mode=g&&!cnStale(g)&&!act().some(p=>p.bot)?cnPanelMode(g,V,R):'';if(g&&g.phase==='done'&&CNDONEMIN!==g.gid){CNDONEMIN=g.gid;CNPANEL=false}
   if(mode!=='clue'&&CNMEANT.length&&!(g&&cnMeanMode(g,V,R)))CNMEANT=[];
-  if(!mode){if(L)L.remove();document.documentElement.style.removeProperty('--cnpad');return}
+  if(!mode){if(L)L.remove();document.documentElement.style.removeProperty('--cnpad');document.documentElement.style.removeProperty('--cnh');return}
   const sig=mode+(R.t||'')+(mode==='chat'&&!CNPANEL?'-min':'');
   if(!L||L.dataset.sig!==sig){if(L)L.remove();L=document.createElement('div');L.id='cnfx';L.className='cnlayer t-'+(R.t||g.turn);L.dataset.sig=sig;
     if(mode==='clue')L.innerHTML=`<div class="cnsheet" role="region" aria-label="Your clue"><div class="cntop"><h2>${cnIm(cnTI('cn-spymaster',g.turn),'','cnhimg')} Your clue for ${CNTE[g.turn]} ${CNT[g.turn]}</h2></div><form id="cnclueform" class="chform" autocomplete="off"><input id="cnclue" type="text" maxlength="30" placeholder="One word" aria-label="Clue word" autocapitalize="characters" enterkeyhint="done"></form><div class="cnnums" role="group" aria-label="How many words">${[0,1,2,3,4,5,6,7,8,9,-1].map(n=>`<button class="btn sm" data-a="cnunum" data-k="${n}">${n<0?'∞':n}</button>`).join('')}</div><p class="rlab cnmhint">Optional: tap the words you mean on the board. Only you see them now; everyone sees them after the game.</p><p class="cnerr rlab" role="alert"></p><div class="cnrow"><button class="btn primary" type="submit" form="cnclueform">Give clue</button></div></div>`;
@@ -17342,7 +17343,7 @@ function cnFx(){let L=document.getElementById('cnfx');const g=S.game==='codename
     const box=L.querySelector('.cnlist');if(box){const html=cnFeedHtml(g,R.t,V.id);if(box.dataset.h!==html){const atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40||!box.dataset.h;box.innerHTML=html;box.dataset.h=html;if(atEnd)box.scrollTop=box.scrollHeight}CNREAD=Date.now()}
     const inp=L.querySelector('#cnchatin'),lock=R.spy&&g.turn===R.t&&g.phase==='guess';if(inp){inp.disabled=lock;inp.placeholder=lock?'Spymasters can’t chat while the team guesses':'Message your team…'}L.querySelectorAll('.cnquick button,#cnchatform button').forEach(b=>b.disabled=lock)
     const top=L.querySelector('.cntop h2');if(top&&!CNPANEL){const n=cnChatAll(g).filter(x=>x.tm===R.t&&x.pid!==V.id&&x.t>CNREAD).length;top.lastChild.textContent=` ${CNTE[R.t]} ${CNT[R.t]} team${n?` · ${n} new`:''}`}}
-  document.documentElement.style.setProperty('--cnpad',(L.offsetHeight+12)+'px')}
+  document.documentElement.style.setProperty('--cnpad',(L.offsetHeight+12)+'px');document.documentElement.style.setProperty('--cnh',L.offsetHeight+'px')}
 document.addEventListener('submit',e=>{const f=e.target;if(!f)return;
   if(f.id==='cnchatform'){e.preventDefault();const i=document.getElementById('cnchatin');if(i&&cnChatSend(i.value))i.value='';return}
   if(f.id==='cnclueform'){e.preventDefault();const i=document.getElementById('cnclue'),g=cnGg();if(!i||!g)return;const bad=cnClueBad(g,i.value);if(bad){CNERR=bad;cnFx();return}
