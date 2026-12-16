@@ -30499,11 +30499,15 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&document.q
 const hsBusy=()=>dragLive()||HSSCROLL&&(HSTOUCH&&Date.now()-HSSCROLL<4000||Date.now()-HSSCROLL<180);
 function hsLater(){setTimeout(()=>{if(!HSDEFER)return;if(hsBusy())return hsLater();HSDEFER=false;HSSCROLL=0;try{render()}catch(e){}},200)}
 /* play each slide-in once (Dec 16): on a slow linked connection the screen redraws as each message arrives, and the newest trick card used to slide in again every time */
-const ANSEEN=new Map();
-const ANSEL='.ktcard.new,.pop,.flip,.win,.win-card,.qrpop,.htpin,.trfacebtn.fresh .trcard';
-function animOnce(){try{const now=Date.now();document.querySelectorAll(ANSEL).forEach(el=>{const sib=el.parentNode?[...el.parentNode.children].indexOf(el):0;
-  const k=el.className+'|'+(el.closest('.kttable')?el.parentNode.querySelectorAll('.ktcard').length:sib)+'|'+el.style.left+'|'+el.style.top+'|'+(el.dataset.k||el.dataset.c||'')+'|'+el.textContent.slice(0,80)+'|'+((el.querySelector('img')||{}).src||'');
-  const t=ANSEEN.get(k);if(t&&now-t<30000)el.style.animation='none';else ANSEEN.set(k,now)});if(ANSEEN.size>200)for(const [k,t] of ANSEEN)if(now-t>30000)ANSEEN.delete(k)}catch(e){}}
+/* one-time effects that would restart on every redraw. Each plays when its item first appears; on later redraws it jumps straight to its finished look.
+   (Effects that keep their own place in time, like the bid bubbles, trick sweeps and Quacks pops, aren't listed.) */
+const ANSEL='.ktcard.new,.pop,.flip,.win,.win-card,.res.win,.qrpop,.trfacebtn.fresh .trcard,.qpchip.qpplop,.hctop.fl,.mkitem.flash,.trlr,.wzsp>.wzadv,.wzent>.wzadv,.cykturn.mine,.bdhop,.bdrvstep,.ccpulse,.tt.up,.cdbox b,.rageedge,.rgfx,.trophy-img,.lose-card,.qrstep,.qrp,.qrdc,.qrdq,.qrdf,.qrdl,.qplmf,.qplmt,.qplmr,.qplm .rlab,.qpfct .qplmrow,.yzcheer img,.shake,.wgrow.shake,.hintglow,.lkmaking,.qpwait';
+const ANSEEN=new Map();let ANPREV=new Set();
+const anKey=el=>{const sib=el.parentNode?[...el.parentNode.children].indexOf(el):0;return el.className+'|'+(el.classList.contains('ktcard')?el.parentNode.querySelectorAll('.ktcard').length:sib)+'|'+el.style.left+'|'+el.style.top+'|'+(el.dataset.k||el.dataset.c||'')+'|'+el.textContent.slice(0,80)+'|'+((el.tagName==='IMG'?el.src:(el.querySelector('img')||{}).src)||'')};
+function animOnce(){try{const now=Date.now(),cur=new Set();document.querySelectorAll(ANSEL).forEach(el=>{/* effects that set their own start time already resume in the right place */if(/animation-delay/.test(el.getAttribute('style')||''))return;let k=anKey(el),p=el.parentElement;if(!el.classList.contains('ktcard'))for(let d=0;p&&d<3;d++,p=p.parentElement)k+='<'+(p.className||p.tagName);cur.add(k);
+  const card=el.classList.contains('ktcard'),t=ANSEEN.get(k),seen=ANPREV.has(k)||card&&t&&now-t<30000;
+  if(seen){el.style.animationDuration='0s';el.style.animationDelay='0s'}else if(card)ANSEEN.set(k,now)});ANPREV=cur;
+  if(ANSEEN.size>200)for(const [k,t] of ANSEEN)if(now-t>30000)ANSEEN.delete(k)}catch(e){}}
 function render(){setTimeout(()=>{try{openTick()}catch(e){}},0);if(hsBusy()){if(!HSDEFER){HSDEFER=true;hsLater()}return}if(document.querySelector('.dragcard'))dragSweep();if(LKOPTR||!lkqOn())return render0();const o=lkOptState();if(!o)return render0();const real=S;S=o;LKOPTR=true;try{return render0()}finally{LKOPTR=false;S=real}}
 function render0(){
   const CG=S.game==='carc';
