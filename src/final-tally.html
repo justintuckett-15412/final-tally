@@ -30498,6 +30498,12 @@ function dragSweep(){DRAGT=0;document.querySelectorAll('.dragcard').forEach(x=>x
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&document.querySelector('.dragcard'))dragSweep()});
 const hsBusy=()=>dragLive()||HSSCROLL&&(HSTOUCH&&Date.now()-HSSCROLL<4000||Date.now()-HSSCROLL<180);
 function hsLater(){setTimeout(()=>{if(!HSDEFER)return;if(hsBusy())return hsLater();HSDEFER=false;HSSCROLL=0;try{render()}catch(e){}},200)}
+/* play each slide-in once (Dec 16): on a slow linked connection the screen redraws as each message arrives, and the newest trick card used to slide in again every time */
+const ANSEEN=new Map();
+const ANSEL='.ktcard.new,.pop,.flip,.win,.win-card,.qrpop,.htpin,.trfacebtn.fresh .trcard';
+function animOnce(){try{const now=Date.now();document.querySelectorAll(ANSEL).forEach(el=>{const sib=el.parentNode?[...el.parentNode.children].indexOf(el):0;
+  const k=el.className+'|'+(el.closest('.kttable')?el.parentNode.querySelectorAll('.ktcard').length:sib)+'|'+el.style.left+'|'+el.style.top+'|'+(el.dataset.k||el.dataset.c||'')+'|'+el.textContent.slice(0,80)+'|'+((el.querySelector('img')||{}).src||'');
+  const t=ANSEEN.get(k);if(t&&now-t<30000)el.style.animation='none';else ANSEEN.set(k,now)});if(ANSEEN.size>200)for(const [k,t] of ANSEEN)if(now-t>30000)ANSEEN.delete(k)}catch(e){}}
 function render(){setTimeout(()=>{try{openTick()}catch(e){}},0);if(hsBusy()){if(!HSDEFER){HSDEFER=true;hsLater()}return}if(document.querySelector('.dragcard'))dragSweep();if(LKOPTR||!lkqOn())return render0();const o=lkOptState();if(!o)return render0();const real=S;S=o;LKOPTR=true;try{return render0()}finally{LKOPTR=false;S=real}}
 function render0(){
   const CG=S.game==='carc';
@@ -30518,7 +30524,7 @@ function render0(){
   rcHydrate(document.getElementById('app'));
   if(S.game==='canasta'&&S.screen!=='home'&&S.screen!=='stats')caWords(document.getElementById('app'));
   {const hr=document.querySelector('.hfrounds [aria-pressed=true]');if(hr){const c=hr.parentElement;c.scrollLeft=hr.offsetLeft-c.offsetLeft-c.clientWidth/2+hr.offsetWidth/2}}
-  KEEPSC.forEach((q,i)=>{const el=document.querySelector(q);if(el&&keepSc[i])el.scrollTop=keepSc[i]});hsRestore(keepX);
+  KEEPSC.forEach((q,i)=>{const el=document.querySelector(q);if(el&&keepSc[i])el.scrollTop=keepSc[i]});hsRestore(keepX);animOnce();
   if(S.screen==='reveal'&&!RCWARMED){RCWARMED=true;setTimeout(()=>{try{const w=winMoment();rcWarm([w.src,...(w.layers||[]),...Object.values(loserMoments()).map(m=>m.img.u),...(LOOK()==='art'?act().flatMap(p=>['box','tank','hopper','caboose','engine'].map(k=>`train/${k}-${TCOL(p.color)}.png`)):[])])}catch(e){}},50)}else if(S.screen!=='reveal')RCWARMED=false;
   if(REMATCH)document.getElementById('app').insertAdjacentHTML('beforeend',rematchSheet());
   if(WGO)document.getElementById('app').insertAdjacentHTML('beforeend',wgSheet());
