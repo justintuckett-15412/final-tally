@@ -60,6 +60,14 @@ const {mk,W,ok,done,chromium}=require('./link.js');
     const vis=await P.evaluate(()=>[...document.querySelectorAll('.wpdock [data-a="wpsb"]')].map(b=>Math.round(b.getBoundingClientRect().height)));
     ok(`Starting hand birds are visible in the dock at ${w}px wide (not squeezed to nothing)`,vis.length===5&&vis.every(x=>x>100),vis)}
   await P.setViewportSize({width:400,height:850});
+  await P.setViewportSize({width:400,height:600});await W(300);
+  const vs=await P.evaluate(async()=>{const b=document.querySelector('[data-a="wpsb"][data-k="3"]');if(!b)return 'no bird';let box=b.parentElement;while(box&&!(box.scrollHeight>box.clientHeight+2&&/(auto|scroll)/.test(getComputedStyle(box).overflowY)))box=box.parentElement;
+    if(!box)return 'no scroll box';box.scrollTop=box.scrollHeight;await new Promise(r=>setTimeout(r,100));const want=box.scrollTop;
+    document.querySelector('[data-a="wpsb"][data-k="3"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));await new Promise(r=>setTimeout(r,300));
+    let nb=document.querySelector('[data-a="wpsb"][data-k="3"]').parentElement;while(nb&&!(nb.scrollHeight>nb.clientHeight+2&&/(auto|scroll)/.test(getComputedStyle(nb).overflowY)))nb=nb.parentElement;
+    const got=nb?nb.scrollTop:-1;document.querySelector('[data-a="wpsb"][data-k="3"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));await new Promise(r=>setTimeout(r,300));return {want,got,cls:box.className}});
+  ok('Choosing birds: the pick box stays where you scrolled after each tap (no jump to the top)',vs&&vs.want>20&&Math.abs(vs.got-vs.want)<3,vs);
+  await P.setViewportSize({width:400,height:850});
   const st=await P.evaluate(()=>{const g=S.wpg,me=g.ps[0],clk=s=>{const e=document.querySelector(s);if(!e)return false;e.dispatchEvent(new MouseEvent('click',{bubbles:true}));return true};
     if(!clk('[data-a="wpsb"][data-k="0"]')||!clk('[data-a="wpsb"][data-k="1"]'))return 'no birds';['i','s','f'].forEach(f=>clk(`[data-a="wpsf"][data-k="${f}"]`));if(!clk('[data-a="wpsbo"]'))return 'no bonus';if(!clk('[data-a="wpsgo"]'))return 'no go';
     return g.hand[me].length===2&&wpFoodN(g,me)===3&&g.bon[me].length===1||[g.hand[me].length,wpFoodN(g,me)]});
