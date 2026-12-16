@@ -7496,6 +7496,11 @@ function rgBotCard(g,pid,lv){const L=rgLegal(g,pid),X=RGX();if(g.fore){const c=L
   const led=rgLed(g.t),cur=rgWinner(g,g.t),mine=cur===pid;
   const wouldWin=c=>{const tt=g.t.concat([{p:pid,c,w:c[0]==='W'?(tr||led||'r'):c[0]==='C'?rgBestCol(g.h[pid]):undefined}]);const sav=g.tr;if(c[0]==='C'&&!RGX().changeFlip)g.tr=tt[tt.length-1].w;if(c[0]==='U')g.tr=null;const w=rgWinner(g,tt)===pid;g.tr=sav;return w};
   const winners=L.filter(wouldWin),losers=L.filter(c=>!wouldWin(c)),last=g.t.length===act().length-1;
+  /* weigh the trick (Dec 16): Mad Rages already in it cost the winner, Bonus Rages pay. With tricks to spare this round, don't take a costly trick, and save Wilds for a better one. */
+  const cnt=k=>g.t.filter(x=>x.c[0]===k).length,pen=cnt('M')*X.madV-cnt('A')*X.bonusV,needN=g.bids[pid]-(g.won[pid]||0),left=g.h[pid].length;
+  if(need&&pen>0&&losers.length&&lv!=='easy'){const spare=left-needN;/* tricks I could still lose and make my bid */
+    if(spare>=1){const lc=losers.filter(c=>!rgIsAct(c));const keep=losers.filter(c=>c[0]!=='W'&&c[0]!=='A');return pick(lc.length?lo(lc):keep.length?keep[0]:losers[0])}}
+  if(need&&winners.length&&pen<=0&&cnt('A')&&lv!=='easy'){const cw=winners.filter(c=>!rgIsAct(c));if(cw.length)return pick(lo(cw))}
   if(need){if(winners.length){const cw=winners.filter(c=>!rgIsAct(c));if(cw.length)return pick(last?lo(cw):hi(cw));const a=winners.find(c=>c[0]==='A')||winners.find(c=>c[0]!=='M')||winners[0];return pick(a)}
     const dump=L.filter(c=>c[0]==='M')[0]||lo(colors.length?colors:L);return pick(dump)}
   if(!losers.length&&X.wildNum&&L.some(c=>c[0]==='W'))return pick(L.find(c=>c[0]==='W'),true);
