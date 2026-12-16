@@ -61,7 +61,7 @@ async function playRound(PG,H,TV,ids,o){const tag=o.tag;const pgOf=pid=>PG[ids.i
         if(!M.guess){await op.evaluate(()=>{const b=document.querySelector('[data-a=tsumark][data-k^="guess"]');if(b)b.click()});await W(500);continue}}
       if(g.scoring==='competitive'&&!o.untick){const i=g.books[owner].pages.findIndex((P,i)=>P.kind==='guess');o.untick={owner,i};await op.evaluate(i=>{const b=document.querySelector(`[data-a=tsumatch][data-k^="${i}:"]`);if(b)b.click()},i);await W(600);
         const after=await H.evaluate(([o,i])=>tsMatchOK(S.tsg,o,i),[owner,i]);o.untick.flipped=after!==((()=>{const B=g.books[owner],P=B.pages[i];return P.d.toLowerCase()===B.word.toLowerCase()})());continue}
-      await op.evaluate(()=>{const b=document.querySelector('[data-a=tsudone]');if(b)b.click()});await W(700);continue}
+      const dn=await op.evaluate(()=>{const b=document.querySelector('[data-a=tsudone]');if(b){b.click();return 1}return 0});if(!dn)await require('./link.js').tsReadyAll(PG);await W(700);continue}
     return {g,timeupSeen,padOK,sent}}
   if(process.env.TSDBG)for(const p of PG.slice(1))console.log('GLOG',await p.evaluate(()=>__glog.join('\n')));
   {const g=await G(H);for(let i=0;i<PG.length;i++)console.log('STUCK',i,ids[i],g.phase,g.step,JSON.stringify(g.sub),JSON.stringify(g.books[ids[i]].word),JSON.stringify(g.cards[ids[i]]),g.die,JSON.stringify(await PG[i].evaluate(()=>({fx:!!document.getElementById('tsfx'),me:S.lk.me,q:JSON.stringify((S.lkq||{})[S.lk.me]||[]).slice(0,300),qa:JSON.stringify(S.lkqa),btn:[...document.querySelectorAll('[data-a=tsuword]')].length,txt:document.getElementById('app').innerText.slice(0,300)}))));}

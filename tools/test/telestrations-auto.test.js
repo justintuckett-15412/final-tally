@@ -84,7 +84,7 @@ const cnt=(L,k)=>L.filter(e=>e.k===k).length;
     await W(6000);vs=await Promise.all(ALL.map(view));
     ok('It waits on the last page (the whole book) until the owner taps Done, with a “waits here” line on every screen',vs.every(v=>v.rv==='0:3'&&v.page==='whole'&&v.wait&&!v.bar),vs.map(v=>[v.rv,v.page,v.wait]));
     let s2=await Promise.all(ALL.map(snd));ok('Chime: once on every screen when the book’s last page showed',s2.every(L=>cnt(L,'chime')===1),s2.map(L=>cnt(L,'chime')));
-    await tap(PG[0],'[data-a=tsudone]');await W(900);g=await G(H);ok('Owner taps Done: the next book (Dad’s) starts on its secret word',g.rv.i===1&&g.rv.p===-1,g.rv);
+    await require('./link.js').tsReadyAll(PG);await W(900);g=await G(H);ok('Everyone taps Ready: the next book (Dad’s) starts on its secret word',g.rv.i===1&&g.rv.p===-1,g.rv);
     /* Dad's book: pause / resume by the owner */
     for(let n=0;n<14;n++){await W(500);g=await G(H);if(g.rv.p>=0)break}
     ok('Next book turns its first page by itself too',g.rv.i===1&&g.rv.p===0,g.rv);
@@ -106,7 +106,7 @@ const cnt=(L,k)=>L.filter(e=>e.k===k).length;
     await tap(PG[0],'[data-a=tsupause][data-k="1"]');await W(700);g=await G(H);const hp=g.rv.p;ok('Host taps ⏸: paused for everyone',g.rv.pz!=null,g.rv);
     await W(4500);g=await G(H);ok('Host pause holds',g.rv.p===hp,g.rv);await tap(PG[0],'[data-a=tsupause][data-k="0"]');await W(600);g=await G(H);ok('Host taps ▶: running again',g.rv.pz==null,g.rv);
     /* finish the reveal by tapping */
-    for(let n=0;n<60;n++){g=await G(H);if(g.phase!=='reveal')break;const op=PG[ids.indexOf(g.ps[g.rv.i])];await tap(op,'[data-a=tsunext]')||await tap(op,'[data-a=tsudone]');await W(500)}
+    for(let n=0;n<60;n++){g=await G(H);if(g.phase!=='reveal')break;const op=PG[ids.indexOf(g.ps[g.rv.i])];await tap(op,'[data-a=tsunext]')||await tap(op,'[data-a=tsudone]')||await require('./link.js').tsReadyAll(PG);await W(500)}
     g=await G(H);ok('Reveal finished: round over',g.phase==='roundEnd',g.phase);
     for(const p of ALL)await p.evaluate(()=>{for(let i=0;i<5;i++)render()});await W(800);
     const s3=await Promise.all(ALL.map(snd));
@@ -116,8 +116,10 @@ const cnt=(L,k)=>L.filter(e=>e.k===k).length;
   /* ---------- No scoring + Auto-play 4 s: at the end of a book it moves on by itself ---------- */
   {const names=['Ann','Bob','Cy','Di'];const {PG,H,TV,ids}=await setup(browser,names,{scoring:'none',auto:4,timer:0},'b');const ALL=[...PG,TV];ALL.forEach((p,i)=>p.on('pageerror',e=>errs.push('b'+i+': '+e.message)));
     let g=await pickAll(PG,ids,H);for(let s=0;s<4;s++)g=await playStep(PG,H);ok('No scoring: the reveal starts',g.phase==='reveal',g.phase);
-    const t0=Date.now();for(let n=0;n<60;n++){await W(500);g=await G(H);if(g.rv&&g.rv.i>=1||g.phase!=='reveal')break}
-    ok('No scoring: after the last page it moves on to the next book by itself (about 5 × 4 s)',g.phase==='reveal'&&g.rv.i===1&&g.rv.p===-1&&Date.now()-t0>=15000,{rv:g.rv,ms:Date.now()-t0});
+    /* Dec 16: linked phones wait on the last page for everyone's Ready, even with auto-play */
+    const t0=Date.now();for(let n=0;n<60;n++){await W(500);g=await G(H);if(g.rv&&(g.rv.i>=1||g.rv.p>=g.books[g.ps[0]].pages.length-1)||g.phase!=='reveal')break}
+    await W(3000);g=await G(H);ok('No scoring: auto-play reaches the last page by itself (about 4 × 4 s), then waits for everyone',g.phase==='reveal'&&g.rv.i===0&&g.rv.p===g.books[g.ps[0]].pages.length-1&&Date.now()-t0>=11000,{rv:g.rv,ms:Date.now()-t0});
+    await require('./link.js').tsReadyAll(PG);await W(600);g=await G(H);ok('No scoring: once everyone taps Ready, the next book starts',g.phase==='reveal'&&g.rv.i===1,g.rv);
     await W(2500);const vs=await Promise.all(ALL.map(view));ok('No scoring: every screen follows to the next book',vs.every(v=>v.rv==='1:-1'||v.rv==='1:0'),vs.map(v=>v.rv));
     await Promise.all(ALL.map(p=>p.context().close()))}
   /* ---------- Owner flips (official): nothing moves by itself ---------- */

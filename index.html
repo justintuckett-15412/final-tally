@@ -17547,13 +17547,17 @@ function tsMove(g,pid,mv){if(!g||!mv||!g.ps.includes(pid))return false;
     if(mv.a==='mark'){if(pid!==owner)return false;const M=g.marks[owner]=g.marks[owner]||{sketch:null,guess:null,self:false,match:{}};
       if(mv.f==='sketch'||mv.f==='guess'){const P=g.books[owner].pages[+mv.p];if(!P||P.kind!==(mv.f==='sketch'?'draw':'guess')||P.by===owner)return false;M[mv.f]=M[mv.f]===P.by&&M[mv.f+'P']===+mv.p?null:P.by;M[mv.f+'P']=M[mv.f]?+mv.p:null}
       else if(mv.f==='self')M.self=!M.self;else if(mv.f==='match'){const i=+mv.p,P=g.books[owner].pages[i];if(!P||P.kind!=='guess')return false;M.match[i]=!M.match[i]}else return false;g.n++;return true}
-    if(mv.a==='bookdone'){if(pid!==owner)return false;tsScoreBook(g,owner);if(R.i+1<tsN(g)){g.rv={i:R.i+1,p:-1,t:Date.now()}}else{g.phase=g.rounds&&g.round>=g.rounds?'done':'roundEnd';g.rv=null}g.n++;return true}}
+    const finish=()=>{tsScoreBook(g,owner);if(R.i+1<tsN(g)){g.rv={i:R.i+1,p:-1,t:Date.now()}}else{g.phase=g.rounds&&g.round>=g.rounds?'done':'roundEnd';g.rv=null}g.n++;return true};
+    if(mv.a==='bookdone'){if(pid!==owner)return false;return finish()}
+    /* linked phones (Dec 16): everyone taps Ready on the last page; the next book starts when all are ready. The owner's Ready also means they're done giving points. */
+    if(mv.a==='bkready'){const last=g.books[owner].pages.length-1;if(R.p<last||!g.ps.includes(pid))return false;R.rd=R.rd||{};R.rd[pid]=mv.on===false?0:1;
+      if(g.ps.every(p=>R.rd[p]||(S.players.find(q=>q.id===p)||{}).bot))return finish();g.n++;return true}}
   if(g.phase==='roundEnd'&&mv.a==='next'){tsNewRound(g);g.n++;return true}
   if(g.phase==='roundEnd'&&mv.a==='stop'){g.phase='done';g.n++;return true}
   return false}
 /* "Auto-play": what's due now: 'page' (turn it), 'book' (no scoring: move on from the last page), or null (not yet, paused, or waiting for the owner's Done) */
 function tsAutoDue(g,now){const R=g&&g.rv;if(!R||g.phase!=='reveal'||!g.auto||R.pz!=null)return null;if((now||Date.now())<(R.t||0)+g.auto*1000)return null;
-  const last=g.books[g.ps[R.i]].pages.length-1;return R.p<last?'page':g.scoring==='none'?'book':null}
+  const last=g.books[g.ps[R.i]].pages.length-1;return R.p<last?'page':g.scoring==='none'&&!tsLinked()?'book':null}/* linked: at the end of a book, auto-play waits for everyone's Ready */
 /* a book's points, once its owner has finished the reveal */
 function tsScoreBook(g,owner){if(g.scoring==='none')return;const M=g.marks[owner]||{match:{}},B=g.books[owner],r=g.round-1,add=(p,n)=>{if(p&&g.score[p]){g.score[p][r]=(g.score[p][r]||0)+n}};
   const pg=B.pages,lastG=pg.length-1,selfM=pg[lastG]&&tsMatchOK(g,owner,lastG,true);
@@ -17873,7 +17877,8 @@ function tsStats(p){const g=S.tsg;if(g&&tsPlayOn()&&S.started&&!S.finished&&g.ps
 const tsSt=g=>`${g.gid}:${g.round}:${g.phase}:${g.step}:${g.rv?g.rv.i:''}`;
 function tsMoveQ(g,pid,mv){if(!g||!mv)return false;if(mv.st!=null&&mv.st!==tsSt(g))return false;const m={...mv};delete m.st;
   if(m.a==='mark'&&m.f==='match'&&'v' in m){const owner=g.ps[(g.rv||{}).i],want=!!m.v;delete m.v;if(tsMatchOK(g,owner,+m.p)===want)return false;if(!tsMove(g,pid,m))return false;if(tsMatchOK(g,owner,+m.p)!==want)tsMove(g,pid,m);return true}
-  if(m.a==='bookdone'&&g.phase==='reveal'){const owner=g.ps[g.rv.i],M=g.marks[owner]||{},B=g.books[owner];if(!tsMove(g,pid,m))return false;
+  if((m.a==='bookdone'||m.a==='bkready')&&g.phase==='reveal'){const owner=g.ps[g.rv.i],M=g.marks[owner]||{},B=g.books[owner],i0=g.rv.i;if(!tsMove(g,pid,m))return false;
+    if(m.a==='bkready'&&g.phase==='reveal'&&g.rv&&g.rv.i===i0)return true;/* still waiting for others' Ready */
     const F=g.fav=g.fav||{s:{},g:{},m:{}},inc=(o,p)=>{if(p)o[p]=(o[p]||0)+1};
     if(g.scoring==='friendly'){inc(F.s,M.sketch);inc(F.g,M.guess);if(M.self)inc(F.m,owner)}else{const L=B.pages.length-1;if(M.self||L>=0&&tsSame(B.pages[L].d,B.word))inc(F.m,owner)}return true}
   return tsMove(g,pid,m)}
@@ -17971,8 +17976,12 @@ function tsRevealUI(g,V,big){const cur=g.ps[g.rv.i],isOwner=!big&&V&&V.id===cur,
     if(g.scoring!=='none'){const lg=B.pages[last],looks=lg&&tsSame(lg.d,B.word);
       o+=mine?`<div class="tsscoreme"><p class="rlab">${g.scoring==='friendly'?'Tap ⭐ on your favourite sketch and your favourite guess (not your own).':'Check the ✓ on each guess that matches the secret word or the guess before it.'}</p><button class="btn${M.self?' primary':''}" data-a="tsuself" aria-pressed="${!!M.self}">${M.self?'✓':'○'} The last guess matches my word (+1 for me)</button>${looks&&!M.self?'<p class="rlab">It looks like a match!</p>':''}</div>`
         :M.self?`<p class="rlab tscenter">✓ The last guess matched ${esc(tsName(owner))}’s word.</p>`:''}}
-  if(mine)o+=`<div class="tsnav"><button class="btn" data-a="tsuprev" ${p<0?'disabled':''} aria-label="Previous page">◀</button>${p<last?'<button class="btn primary" data-a="tsunext" aria-label="Next page">Next page ▶</button>':'<button class="btn primary" data-a="tsudone">Done with my book</button>'}</div>`;
-  else o+=g.auto?`<p class="rlab tscenter">${p===last&&g.scoring!=='none'?`${esc(tsName(owner))} is giving out points…`:`▶️ Auto-play: ${esc(tsName(owner))}’s book`}</p>`:`<p class="rlab tscenter">${esc(tsName(owner))} is flipping through ${big?'their':'the'} book${p===last?' and giving out points':''}…</p>`;
+  const rdy=tsLinked()&&p>=last&&R.i===g.rv.i,RD=(g.rv&&g.rv.rd)||{},meR=V&&RD[V.id];
+  const rdRow=rdy?`<div class="tsrdy"><p class="rlab tscenter">${g.ps.map(q=>`${RD[q]?'✅':'⏳'} ${esc(tsName(q))}`).join(' · ')}</p></div>`:'';
+  if(mine)o+=`<div class="tsnav"><button class="btn" data-a="tsuprev" ${p<0?'disabled':''} aria-label="Previous page">◀</button>${p<last?'<button class="btn primary" data-a="tsunext" aria-label="Next page">Next page ▶</button>':rdy?`<button class="btn${meR?'':' primary'}" data-a="tsuready" aria-pressed="${!!meR}">${meR?'✅ Ready (tap to undo)':'✅ Ready: done giving points'}</button>`:'<button class="btn primary" data-a="tsudone">Done with my book</button>'}</div>${rdRow}`;
+  else if(rdy&&!big&&V)o+=`<div class="tsnav"><button class="btn${meR?'':' primary'}" data-a="tsuready" aria-pressed="${!!meR}">${meR?'✅ Ready (tap to undo)':'✅ Ready for the next book'}</button></div>${rdRow}`;
+  else if(rdy&&big)o+=rdRow;
+  if(!mine&&!rdy)o+=g.auto?`<p class="rlab tscenter">${p===last&&g.scoring!=='none'?`${esc(tsName(owner))} is giving out points…`:`▶️ Auto-play: ${esc(tsName(owner))}’s book`}</p>`:`<p class="rlab tscenter">${esc(tsName(owner))} is flipping through ${big?'their':'the'} book${p===last?' and giving out points':''}…</p>`;
   if(!mine&&!big&&!g.auto)o+=tsNudgeRow(g,V,big);
   return o+'</div>'}
 /* "Auto-play": the countdown to the next page on every screen, with ⏸ / ▶ for the owner and the host */
@@ -18022,6 +18031,7 @@ function tsUiAct(a,b,k){if(a==='tsubig'){TSBIG=!tsBig();try{localStorage.setItem
     case 'tsumatch':{const [p,v]=String(k).split(':');tsSend({a:'mark',f:'match',p:+p,v:v==='1'});return}
     case 'tsuself':tsSend({a:'mark',f:'self'});return;
     case 'tsudone':tsSend({a:'bookdone'});return;
+    case 'tsuready':{const g=tsGx(),V=tsViewer();const on=!(g&&g.rv&&g.rv.rd&&V&&g.rv.rd[V.id]);tsSend({a:'bkready',on});return}
     case 'tsunextround':tsSend({a:'next'});return;
     case 'tsustop':tsSend({a:'stop'});return}}
 /* setup: the Pen colors house rule (handled here so the shared app core needs no new case) */
@@ -31720,6 +31730,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='c61c38';window.FT_VER='3.632';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='3ea783';window.FT_VER='3.633';</script>
 </body>
 </html>

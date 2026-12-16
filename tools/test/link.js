@@ -52,4 +52,7 @@ let FAILS=0;const ok=(n,c,x)=>{if(!c)FAILS++;console.log((c?'PASS ':'FAIL ')+n+(
 const done=async b=>{await b.close();process.exit(FAILS?1:0)};
 /* linked games start each round with a Ready card: tap it on every phone and wait until it's gone */
 const readyAll=async ps=>{for(let t=0;t<40;t++){let open=false;for(const p of ps){const c=await p.evaluate(()=>{const b=document.querySelector('[data-a=glready]');if(b){b.click();return 1}return document.querySelector('.glrdy')?2:0}).catch(()=>0);if(c)open=true}if(!open)return true;await W(300)}return false};
-module.exports={mk,st,pages,chromium,W,click,act,ok,done,BASE,readyAll};
+/* end of a Telestrations book on linked phones: everyone taps Ready (Dec 16). Waits for slow screens to catch up to the last page. */
+async function tsReadyAll(pages){for(let i=0;i<40;i++){let left=0;for(const p of pages){const r=await p.evaluate(()=>{const b=document.querySelector('[data-a=tsuready][aria-pressed=false]');if(b){b.click();return 1}return document.querySelector('[data-a=tsuready]')?0:-1}).catch(()=>-1);if(r>=0)left++}
+  if(!left&&i>2)return;await W(400)}}
+module.exports={mk,st,pages,chromium,W,click,act,ok,done,BASE,readyAll,tsReadyAll};

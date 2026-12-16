@@ -83,7 +83,7 @@ async function toReveal(PG,H,skip){for(let n=0;n<80;n++){const g=await G(H);if(g
     ok('Every sketch in the 4-player round was really drawn',Object.values(g.books).every(B=>B.pages.filter(P=>P.kind==='draw').every(P=>P.d.length>10)));
     /* flip through the reveal to the end of the round */
     for(let n=0;n<60;n++){const g2=await G(H);if(g2.phase!=='reveal')break;const op=PG[ids.indexOf(g2.ps[g2.rv.i])];
-      await op.evaluate(()=>{const b=document.querySelector('[data-a=tsunext]')||document.querySelector('[data-a=tsudone]');if(b)b.click()});await W(500)}
+      const nx=await op.evaluate(()=>{const b=document.querySelector('[data-a=tsunext]')||document.querySelector('[data-a=tsudone]');if(b){b.click();return 1}return 0});if(!nx)await require('./link.js').tsReadyAll(PG);await W(500)}
     g=await G(H);ok('Reveal finished: round over',g.phase==='roundEnd',g.phase);
     await Promise.all([...PG,TV].map(p=>p.context().close()))}
   /* ---- 5 phones (odd), custom 15 s timer, Di's phone goes quiet on her first sketch ---- */
