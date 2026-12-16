@@ -17952,8 +17952,18 @@ function tsMarkBtns(g,owner,i,mine){const P=g.books[owner].pages[i],M=g.marks[ow
     return mine?`<button class="btn sm tsmark${on?' on':''}" data-a="tsumark" data-k="${f}:${i}" aria-pressed="${on}">${on?'⭐ Favourite':'☆ Make favourite'} ${f}</button>`:on?`<span class="tsstar">⭐ Favourite ${f}</span>`:''}
   if(P.kind!=='guess')return '';const ok=tsMatchOK(g,owner,i);
   return mine?`<button class="btn sm tsmark${ok?' on':''}" data-a="tsumatch" data-k="${i}:${ok?0:1}" aria-pressed="${ok}">${ok?'✓ Matches':'✗ No match'}</button>`:ok?'<span class="tsstar">✓ Match</span>':''}
-function tsRevealUI(g,V,big){const owner=g.ps[g.rv.i],B=g.books[owner],p=g.rv.p,last=B.pages.length-1,mine=!big&&V&&V.id===owner,sz=big?560:340;
-  let o=`<div class="tsbook" style="${tsPcol(owner)}"><div class="tsbookh"><b>📒 ${esc(tsName(owner))}’s book</b><span class="rlab">Book ${g.rv.i+1} of ${g.ps.length}</span></div>${tsAutoHtml(g,owner,mine)}`;
+/* watching phones catch up one page at a time (Dec 16): a slow phone used to jump straight to the newest page and miss the ones in between */
+let TSRV=null;
+function tsRvView(g){const T=g.rv,key=g.ps.join(','),lastOf=i=>{const B=g.books[g.ps[i]];return B?B.pages.length-1:0};
+  if(!TSRV||TSRV.key!==key||TSRV.i>T.i||TSRV.i===T.i&&TSRV.p>T.p){TSRV={key,i:T.i,p:T.p,at:Date.now()};return T}
+  if(TSRV.i===T.i&&TSRV.p===T.p)return T;
+  const behind=(T.i-TSRV.i)*6+(T.p-TSRV.p),step=behind>4?700:1500,wait=TSRV.p>=lastOf(TSRV.i)&&TSRV.i<T.i?step*2:step;
+  if(Date.now()-TSRV.at>=wait){if(TSRV.i<T.i&&TSRV.p>=lastOf(TSRV.i)){TSRV.i++;TSRV.p=-1}else TSRV.p++;TSRV.at=Date.now()}
+  clearTimeout(TSRV.t);TSRV.t=setTimeout(()=>render(),Math.max(60,wait-(Date.now()-TSRV.at))+20);
+  return {i:TSRV.i,p:TSRV.p}}
+function tsRevealUI(g,V,big){const cur=g.ps[g.rv.i],isOwner=!big&&V&&V.id===cur,R=isOwner?g.rv:tsRvView(g);
+  const owner=g.ps[R.i],B=g.books[owner],p=R.p,last=B.pages.length-1,mine=isOwner,sz=big?560:340;
+  let o=`<div class="tsbook" style="${tsPcol(owner)}"><div class="tsbookh"><b>📒 ${esc(tsName(owner))}’s book</b><span class="rlab">Book ${R.i+1} of ${g.ps.length}</span></div>${tsAutoHtml(g,owner,mine)}`;
   if(p<last){o+=tsPageHtml(g,owner,p,sz);
     if(p>=0)o+=`<div class="tsthumbs" aria-label="Pages so far">${[-1,...B.pages.map((x,i)=>i)].filter(i=>i<p).map(i=>{const P=B.pages[i];return `<span class="tsthumb">${i<0?esc(B.word):P.kind==='draw'?`<span class="tssk" data-tspg="${esc(owner)}:${i}">${tsSvgOk(P.d,56)}</span>`:esc(P.d)}</span>`}).join('<i>›</i>')}</div>`;
     o+=`<p class="rlab tscenter">Page ${p+2} of ${last+2}</p>`}
@@ -31710,6 +31720,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='2e0da3';window.FT_VER='3.631';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='c61c38';window.FT_VER='3.632';</script>
 </body>
 </html>

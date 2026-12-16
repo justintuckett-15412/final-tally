@@ -28,7 +28,7 @@ async function privacy(PG,TV,g0,tag){
         if(new RegExp('\\b'+reEsc(w)+'\\b','i').test(v.txt))leaks.push([tag,me||'TV','word',w])}
       const allowed=g.phase==='play'&&me&&pr&&g.step>0&&!g.sub[me]&&g.step%2===1?[pr.owner+':'+(g.step-1)]:[];
       v.pgs.forEach(x=>{if(!allowed.includes(x))leaks.push([tag,me||'TV','sketch',x])})}
-    if(g.phase==='reveal'){const o=g.ps[g.rv.i];v.pgs.forEach(x=>{const [oo,i]=x.split(':');if(oo!==o||+i>g.rv.p&&g.rv.p<g.books[o].pages.length-1)leaks.push([tag,me||'TV','reveal',x])})}}}
+    if(g.phase==='reveal'){const o=g.ps[g.rv.i];v.pgs.forEach(x=>{const [oo,i]=x.split(':');/* pages of books already revealed are fine: slow phones step through them while catching up (Dec 16) */const bi=g.ps.indexOf(oo);if(bi<g.rv.i)return;if(oo!==o||+i>g.rv.p&&g.rv.p<g.books[o].pages.length-1)leaks.push([tag,me||'TV','reveal',x])})}}}
 async function drawOn(p){const box=await p.evaluate(()=>{const c=document.querySelector('#tsdraw canvas');const r=c.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}});
   await p.mouse.move(box.x+box.w*.2,box.y+box.h*.3);await p.mouse.down();for(let t=0;t<=10;t++)await p.mouse.move(box.x+box.w*(.2+.06*t),box.y+box.h*(.3+.04*t*(t%2?1:-1)+.2));await p.mouse.up();
   await p.mouse.move(box.x+box.w*.5,box.y+box.h*.7);await p.mouse.down();await p.mouse.move(box.x+box.w*.8,box.y+box.h*.75,{steps:6});await p.mouse.up();

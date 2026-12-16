@@ -66,7 +66,8 @@ const fits=p=>p.evaluate(()=>{const L=document.getElementById('tsdraw'),r=s=>L.q
     ok('Big Reveal: every phone and the big board show the sketch in color',rv.every(c=>c.includes(RED)&&c.includes(BLUE)),rv.map(c=>[...new Set(c)].join(' ')));
     await TV.screenshot({path:`${SHOT}/bigboard-reveal-colors.png`});
     while(true){const gg=await G(H);if(gg.rv.p>=gg.books[owner].pages.length-1)break;await op.evaluate(()=>{const b=document.querySelector('[data-a=tsunext]');if(b)b.click()});await W(700)}
-    await W(800);const whole=await svgColors(TV,'#app .tswhole');ok('End of the book: the whole-book view shows the colors (incl. the brown sketch)',whole.includes(RED)&&whole.includes('#7a4a24')&&whole.includes('#111111'),[...new Set(whole)]);
+    /* watching screens step through the pages at their own pace (Dec 16), so give the big board time to catch up */
+    for(let i=0;i<40;i++){await W(300);if(await TV.evaluate(()=>!!document.querySelector('#app .tswhole')))break}const whole=await svgColors(TV,'#app .tswhole');ok('End of the book: the whole-book view shows the colors (incl. the brown sketch)',whole.includes(RED)&&whole.includes('#7a4a24')&&whole.includes('#111111'),[...new Set(whole)]);
     await op.screenshot({path:`${SHOT}/reveal-whole-colors.png`,fullPage:true});
     /* Back to our usual rules: black only is the default */
     const def=await H.evaluate(()=>TSDEF.colors);ok('Official default is Black only',def===0,def);
