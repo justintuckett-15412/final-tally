@@ -28848,10 +28848,11 @@ function hpPlayUI(){const CA=HPCA(),W=hpW();if(!hpRes()&&S.hpg&&S.hpg.r!==S.hr)S
   else if(mine)status=down?'<b>Lay down or add to your side’s melds, then discard.</b>':`<b>Lay down at least ${hpMin(g,V.id)} points to get down, or just discard.</b>`;
   else if(turnP)status=`${botHead(turnP)}<b>${esc(nm(turnP))}</b> is playing…`;
   out+=`<div class="hfmin htstat"><span>${status}</span><span>${esc(g.msg||'')}</span></div>`;
-  {const A=g.pask,bq=A&&P.find(p=>p.id===A.pid);if(A&&bq&&V&&A.ans==null&&g.turn===A.pid&&hpSide(g,V.id)===hpSide(g,A.pid)&&!V.bot){const left=Math.max(0,Math.ceil((10000-(Date.now()-lkSeen('hpask:'+A.pid+':'+A.at,A.at)))/1000));
+  {const A=g.pask,bq=A&&P.find(p=>p.id===A.pid);/* shared phone: nobody is "this phone" on a bot's turn, so ask the bot's human teammate by name */
+    const AV=V&&!V.bot?V:(!S.lk||S.demo)&&A?hpHumanMates(g,A.pid)[0]:null;if(A&&bq&&AV&&A.ans==null&&g.turn===A.pid&&hpSide(g,AV.id)===hpSide(g,A.pid)){const left=Math.max(0,Math.ceil((10000-(Date.now()-lkSeen('hpask:'+A.pid+':'+A.at,A.at)))/1000));
     if(left>0)setTimeout(()=>{if(S.hpg&&S.hpg.pask===A||S.hpg&&S.hpg.pask&&S.hpg.pask.at===A.at)render()},1000);
-    out+=`<div class="panel hpask" role="alertdialog" aria-live="polite"><div class="rlab">${botHead(bq)}<b>${esc(nm(bq))} wants to take the pile</b> (${g.disc.length} card${g.disc.length===1?'':'s'}, top: ${esc(hpName(top))}).</div>
-      <div class="prow"><button class="btn primary" style="flex:1" data-a="hppask" data-k="1">Take it</button><button class="btn" style="flex:1" data-a="hppask" data-k="0">Draw instead</button></div>
+    out+=`<div class="panel hpask" role="alertdialog" aria-live="polite"><div class="rlab">${botHead(bq)}${AV!==V||hpHumans().length>1&&!S.lk?`<b>${esc(nm(AV))}</b>, `:''}<b>${esc(nm(bq))} wants to take the pile</b> (${g.disc.length} card${g.disc.length===1?'':'s'}, top: ${esc(hpName(top))}).</div>
+      <div class="prow"><button class="btn primary" style="flex:1" data-a="hppask" data-k="1" data-p="${AV.id}">Take it</button><button class="btn" style="flex:1" data-a="hppask" data-k="0" data-p="${AV.id}">Draw instead</button></div>
       <small class="hint">${left>0?`${esc(nm(bq))} decides in ${left}s if you don’t answer.`:`${esc(nm(bq))} is deciding…`}</small></div>`}}
   if(V)out+=`<div class="ohup"><span><b>${down?'Your side is down':`First meld: ${hpMin(g,V.id)} points`} ${CA?(g.frozen?' · the pile is frozen':''):` · ${g.inF[V.id]?'playing your foot':`foot: ${g.ft[V.id].length} cards waiting`}`}</b><br><small>To go out: ${esc(hpNeedTxt())} · ${g.deck.length} in the stock</small></span></div>`;
   out+=hpHelp(g,V,mine,CA,down,top);
@@ -28907,11 +28908,11 @@ function hpAct(a,b,k){const g=hpG();if(!g)return;
   if(a==='hppview'){HPMV=k;return}if(a==='hppviewx'){if(Date.now()-HPMVAT<700)return;HPMV=null;return}
   if(a==='hppshow'){HPVIEW=k;HPSEL=[];return}
   if(a==='hppdeal'){if(!hpRes()||g.phase!=='done')return;S.hr=hfCur()+1;hpDeal(S.hr);window.scrollTo(0,0);return}
+  if(a==='hppask'){const who=(S.lk&&!S.demo?(hpViewer()||{}).id:b.dataset.p)||'';if(who&&lkq('hpAsk',who,k==='1'))vibe(12);return}
   const V=hpViewer();if(!V)return;
   if(a==='hppcard'){const c=b.dataset.c;if(HPSEL.includes(c))HPSEL=HPSEL.filter(x=>x!==c);else HPSEL=HPSEL.concat(c);return}
   if(a==='hppstage'){const side=hpSide(g,V.id),rk=hpMeldRank(HPSEL);if(hpB3(HPSEL)&&HX().b3meld){(HPSTAGE[V.id]=HPSTAGE[V.id]||[]).push(HPSEL.slice());HPSEL=[];toast('Black 3s go down only when you go out: one card left to discard, and your side has its books.');return}if(rk!=='W'&&(hpOpenOf(g,side,rk)>=0||(HPSTAGE[V.id]||[]).some(cs=>hpMeldRank(cs)===rk))){toast(HPCA()?`Your side already has a meld of ${hpLab(HPSEL.find(c=>!hpWild(c)))}s. Add to it instead.`:`Your side already has an unfinished meld of ${hpLab(HPSEL.find(c=>!hpWild(c)))}s. Add to it instead.`);return}if(HPSEL.length>=3&&hpMeldOk(HPSEL)){(HPSTAGE[V.id]=HPSTAGE[V.id]||[]).push(HPSEL.slice());HPSEL=[];vibe(10)}return}
   if(a==='hppunstage'){const st=HPSTAGE[V.id]||[];st.splice(+b.dataset.i,1);return}
-  if(a==='hppask'){if(lkq('hpAsk',V.id,k==='1'))vibe(12);return}
   if(g.turn!==V.id){toast(`It’s ${nmid(g.turn)}’s turn.`);return}
   if(a==='hppdeck'){if(g.drew){toast('You already drew.');return}HPSEL=[];if(lkq('hpDraw',V.id))vibe(12);return}
   if(a==='hpptake'){if(g.drew){toast('You already drew.');return}if(!hpTakeOk(g,V.id)){toast(HPCA()&&(g.frozen||!g.down[hpSide(g,V.id)])?'The pile is frozen: you need two natural cards that match the top card.':hpTakeWhy(g,V.id,hpTop(g))+'.');return}HPSEL=[];if(lkq('hpTake',V.id))vibe([12,20,12]);return}
@@ -31803,6 +31804,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='484c8a';window.FT_VER='3.646';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='93e36e';window.FT_VER='3.647';</script>
 </body>
 </html>

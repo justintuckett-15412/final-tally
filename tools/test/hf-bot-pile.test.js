@@ -33,4 +33,15 @@ const {chromium,W,ok,done,BASE}=require('./link.js');
   await page.evaluate(()=>{S.screen='map';render()});await W(300);
   const f=await page.evaluate(()=>({seg:[...document.querySelectorAll('[data-a=hfset][data-k=bpile]')].map(x=>x.textContent).join(),ask:!!document.querySelector('[data-a=hftg][data-k=bask]')}));
   ok('Game options: bot pile style and the teammate-asks switch',f.seg==='Careful,Normal,Eager'&&f.ask,f);
+  // one shared phone, 2 people, each with a bot partner: the card names the right person
+  await page.evaluate(()=>{switchGame('hf');resetScores();HX().play=1;HX().teams=true;const P=S.players;P.forEach((q,i)=>{q.on=i<4;q.name=['Me','Ann','Sparky','Bo'][i]||'';if(i>=2)q.bot='normal';else delete q.bot});save();
+    const x=document.createElement('button');x.dataset.a='start';x.hidden=true;document.body.appendChild(x);x.click();x.remove()});await W(1500);
+  for(let t=0;t<40&&!(await page.evaluate(()=>!!S.hpg&&S.hpg.phase==='play'));t++)await W(250);
+  const sp=await page.evaluate(()=>{const g=S.hpg,H=act().filter(p=>!p.bot);return H.map(h=>({h:h.name,bot:(act().find(p=>p.bot&&hpSide(g,p.id)===hpSide(g,h.id))||{}).id}))});
+  const res=[];
+  for(const x of sp){if(!x.bot)continue;await rig(x.bot);await W(2500);
+    res.push(await page.evaluate(()=>({txt:(document.querySelector('.hpask')||{}).textContent||''})));
+    await page.evaluate(()=>{const b=document.querySelector('[data-a=hppask][data-k="0"]');if(b)b.click()});await W(2500);
+    res[res.length-1].after=await page.evaluate(()=>({ask:!!S.hpg.pask,took:!!S.hpg.took}))}
+  ok('Shared phone, two people with bot partners: each bot asks its own teammate by name, and the answer counts',sp.filter(x=>x.bot).length===2&&res.length===2&&res.every((r,i)=>r.txt.includes(sp.filter(x=>x.bot)[i].h+',')&&!r.after.ask&&!r.after.took),{sp,res});
   ok('No page errors',!errs.length,errs);await done(b)})();
