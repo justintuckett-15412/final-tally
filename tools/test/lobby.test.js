@@ -10,10 +10,14 @@ const st=p=>p.evaluate(()=>({game:S.game,screen:S.screen,me:S.lk&&S.lk.me,meName
     ok(name+' asked for a name',await P.evaluate(()=>!!document.querySelector('#lu-gname')));await P.fill('#lu-gname',name);await click(P,'luname');await W(3000)}
   await W(2000);ok('host sees everyone linked',(await st(H)).players.join()==='Justin,Brad,Cam',(await st(H)).players);
   ok('host shows a QR code',await H.evaluate(()=>!!document.querySelector('.lkqr svg')));
+  const until=async(f,ms=12000)=>{const t=Date.now();while(Date.now()-t<ms){if(await f())return true;await W(300)}return false};
+  // Brad's phone rejoins before the host's list reaches it and makes a second Brad (seen in Cairo: "Abdo" twice)
+  await B.evaluate(()=>{S.lk.me=null;S.lk.claimed=false;const q=newPlayer('Brad','purple');S.players.push(q);save();lkPick(q.id)});
+  ok('a phone that rejoined with a stale list does not show up twice on the host',await until(async()=>{const h=await H.evaluate(()=>({n:S.players.filter(p=>p.name==='Brad').length,chips:[...document.querySelectorAll('.lkhome .lr button')].map(b=>b.textContent.trim())}));return h.n===1&&h.chips.filter(c=>/Brad/.test(c)).length===1}),await H.evaluate(()=>S.players.map(p=>p.name)));
+  ok('Brad is still seated on his phone after the tidy-up',await until(async()=>(await st(B)).meName==='Brad'));
   await click(H,'qpstart','1');await W(5000);const hs=await st(H);
   ok('host on setup, seated, with linked names to add',hs.game==='quacks'&&hs.screen==='map'&&hs.meName==='Justin'&&hs.strip,hs);
   ok('player list is just the linked people (no remembered bots)',hs.players.join()==='Justin,Brad,Cam',hs.players);
-  const until=async(f,ms=12000)=>{const t=Date.now();while(Date.now()-t<ms){if(await f())return true;await W(300)}return false};
   ok('Brad gets an invite card',await until(async()=>(await st(B)).sheet&&(await st(C)).sheet));
   await click(B,'luinv','join');await click(C,'luinv','sit');
   ok('Brad joined as Brad',await until(async()=>(await st(B)).meName==='Brad'));
