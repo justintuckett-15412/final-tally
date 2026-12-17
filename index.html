@@ -628,6 +628,7 @@ dl.glossary{margin:6px 0 0;display:grid;gap:8px}dl.glossary dt{font-weight:700}d
 .qplast{list-style:none;padding:0;margin:4px 0 12px;display:grid;gap:6px;font-size:17px;text-align:left}.qplast li{border-left:5px solid var(--pc);padding-left:8px}
 body.qpfocus #app .qpme{position:fixed;left:0;right:0;top:0;bottom:var(--actH,0px);z-index:30;margin:0;border-radius:0;border-width:0 0 0 6px;overflow:auto;display:flex;flex-direction:column;justify-content:safe center;gap:4px;padding:calc(env(safe-area-inset-top,0px) + 8px) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));background:var(--bg)}
 body.qpfocus #app .qpme .qppot{margin-inline:auto;max-width:none}body.qpfocus #app .qpme.tight .qpinfo{display:none}body.qpfocus #app .qpme.tight .qpnow{font-size:13px;padding:4px 10px}body.qpfocus #app .qpme.tight>.gpon{margin:0}body.qpfocus #app .qpme>.gpon{max-width:var(--fw,100%)}
+.hpask{padding:12px;display:grid;gap:8px;margin:10px 0;border:2px solid var(--accent,#e0a020);animation:pop .3s ease-out}
 .qpbtns{margin-left:auto;display:flex;gap:6px;flex:none}.qpbtns .qpfocusb{margin-left:0}
 .qppot.big .qpcell small{font-size:17px}
 .qppot.big .qpchip i{min-width:21px;height:21px;font-size:15px;line-height:21px;right:-2px;bottom:-2px;padding:0 3px;box-shadow:0 1px 3px rgba(0,0,0,.35)}
@@ -5723,7 +5724,7 @@ function meepleSheet(){const list=MEEPLES.filter(f=>MGALL||mgOn(f)),hidden=MEEPL
    is a team (or a single player when teams are off); p.mem holds the partners'
    names and p.hf holds one score sheet per round. House rules live in S.hx.
    ===================================================================== */
-const HFDEF={pk1w:false,teams:true,end:'points',target:10000,tstep:3000,tmins:[60,90,120,150],rounds:4,mins:[60,90,120,150],hand:11,needC:1,needD:1,needW:0,out:100,clean:500,dirty:300,wildBook:false,wild:1500,
+const HFDEF={pk1w:false,bpile:'normal',bask:true,teams:true,end:'points',target:10000,tstep:3000,tmins:[60,90,120,150],rounds:4,mins:[60,90,120,150],hand:11,needC:1,needD:1,needW:0,out:100,clean:500,dirty:300,wildBook:false,wild:1500,
   jokers:false,acesWild:true,hiFrom:10,wildRule:'fewer',v:{j:50,t:20,a:50,h:10,l:5},r3:300,b3:5,grab:true,grabPts:100,count:'cards',countL:'cards',addOn:'dirty',tthr:null,negMin:null,needAny:0,concealed:0,r3all:0,r3neg:false,r3play:false,r3pts:100,b3meld:false,b3pts:5};
 const CADEF={...JSON.parse(JSON.stringify(HFDEF)),tstep:500,teams:true,end:'points',target:5000,tmins:[50,90,120],tthr:[0,1500,3000],negMin:15,hand:11,needC:0,needD:0,needAny:1,out:100,concealed:0,clean:500,dirty:300,
   jokers:true,acesWild:false,hiFrom:8,wildRule:'three',v:{j:50,t:20,a:20,h:10,l:5},r3:0,b3:5,r3play:true,r3pts:100,r3all:400,r3neg:true,b3meld:true,b3pts:5,grab:false,addOn:'any'};
@@ -5792,6 +5793,7 @@ function hfSetup(){const X=HX();
     `Each ${X.teams?'team\u2019s':'player\u2019s'} meld minimum depends on their score at the start of the round. ${X.negMin!=null?'Below zero has its own minimum.':'Below zero counts as the first level.'}`)
   :sec('Rounds and meld minimums',row('Rounds','',st('rounds',X.rounds,1,8,1,'rounds'))+Array.from({length:X.rounds},(_,i)=>row(`Round ${i+1}`,'first meld must total at least',st('mins.'+i,hfMin(i),0,500,10,`round ${i+1} minimum`))).join('')+row('Cards in each hand and foot','',st('hand',X.hand,5,25,1,'cards')),'The app reminds you of each round’s minimum. The hand size is just a reminder.')}
   ${S.game!=='canasta'&&X.play!==0?sec('Taking the pile',tg('pk1w','A natural + a wild can take the pile','House rule. Usual rule: you need two natural cards that match the top card.')):''}
+  ${X.play!==0?sec('Bots and the pile',`<div class="rlab" style="margin-bottom:6px"><b>How eager bots are to take the pile</b></div>${seg('bpile',[['careful','Careful'],['normal','Normal'],['eager','Eager']])}`+tg('bask','Your bot teammate asks first','On a team with a bot, it asks “Take the pile?” and waits 10 seconds for your answer, then decides itself.')):''}
   ${sec('Perfect grab',tg('grab','Perfect grab bonus',`When dealing, each player grabs a stack off the deck for their hand and foot. Exactly ${X.hand*2} cards on the first try earns a bonus.`)+(X.grab?row('Bonus','each player',st('grabPts',X.grabPts,0,1000,25,'points')):''))}
   ${sec('Going out',row('Clean books needed','',st('needC',X.needC,0,9,1,'clean books'))+row('Dirty books needed','',st('needD',X.needD,0,9,1,'dirty books'))+(X.wildBook?row('Wild books needed','',st('needW',X.needW,0,9,1,'wild books')):'')+row('Books of any kind needed','',st('needAny',X.needAny,0,9,1,'books'))+row('Going-out bonus','',st('out',X.out,0,2000,50,'points'))+row('Extra for going out concealed','',st('concealed',X.concealed,0,1000,50,'points')),`To go out a ${X.teams?'team':'player'} needs ${hfNeedTxt()}${X.teams?', and you ask your partner first':''}.`)}
   ${sec('Books',row('Clean book','no wild cards',st('clean',X.clean,0,3000,50,'points'))+row('Dirty book','some wild cards',st('dirty',X.dirty,0,3000,50,'points'))+tg('wildBook','Wild books','A book made only of wild cards.')+(X.wildBook?row('Wild book','',st('wild',X.wild,0,5000,100,'points')):'')
@@ -27532,7 +27534,8 @@ const LKQF={
   nrFlip:pid=>{const g=nrG();return !!g&&nrFlip(g,pid)},
   nrStuck:(pid,on)=>{const g=nrG();return !!g&&nrStuck(g,pid,on)},
   hpDraw:pid=>{const g=hpG();return !!g&&cgUx(g,pid,HPUX,()=>hpDraw(g,pid))},
-  hpTake:pid=>{const g=hpG();return !!g&&cgUx(g,pid,HPUX,()=>hpTake(g,pid))},
+  hpAsk:(pid,ans)=>{const g=hpG();if(!g||!g.pask||g.pask.ans!=null||hpSide(g,pid)!==hpSide(g,g.pask.pid))return false;g.pask.ans=!!ans;g.pask.by=pid;g.n++;return true},
+hpTake:pid=>{const g=hpG();return !!g&&cgUx(g,pid,HPUX,()=>hpTake(g,pid))},
   hpPlay:(pid,n,a)=>{const g=hpG();return !!g&&cgUx(g,pid,HPUX,()=>hpPlay(g,pid,n,a))},
   hpDisc:(pid,c)=>{const g=hpG();return !!g&&cgUx(g,pid,HPUX,()=>hpDiscard(g,pid,c))},
   hpUntake:pid=>{const g=hpG();return !!g&&cgUx(g,pid,HPUX,()=>hpUntake(g,pid))},
@@ -28750,7 +28753,11 @@ function hpEnd(g,w){const X=HX();g.out=w;g.phase='done';g.turn=null;const sides=
   S.hr=Math.max(S.hr||0,g.r);g.msg+=w?' The round is over.':'';if(w){const sd=g.tm[w];gLog(g,`${nmid(w)} went out${g.cc&&X.concealed?' concealed':''}`,'🚪',1);gAnn(g,`${nmid(w)} went out!`,`${g.cc&&X.concealed?'Concealed! ':''}The hand is over.`,'🚪');gFx(g,w,'star')}}
 /* ---------------- computer players ---------------- */
 function hpBotStep(g,q){const pid=q.id,lv=q.bot,side=hpSide(g,pid);if(g.turn!==pid||g.phase!=='play')return;let h=g.h[pid];
-  if(!g.drew){const take=hpTakeOk(g,pid)&&(lv==='easy'?Math.random()<.5&&g.disc.length>=2:hpPileWorth(g,pid,lv)>=(lv==='hard'?1.5:1));if(take){hpTake(g,pid);return}hpDraw(g,pid);return}
+  if(!g.drew){let take=hpTakeOk(g,pid)&&hpBotWants(g,pid,lv);
+    /* a bot with a human teammate asks first; after 10 seconds with no answer it decides for itself */
+    if(take&&hpHumanMates(g,pid).length&&HX().bask!==false){const A=g.pask;if(!A||A.pid!==pid||A.k!==g.disc.length){g.pask={pid,at:Date.now(),k:g.disc.length,ans:null};g.n++;return}
+      if(A.ans==null&&Date.now()-A.at<10000)return;take=A.ans==null?true:!!A.ans}
+    if(g.pask)delete g.pask;if(take){hpTake(g,pid);return}hpDraw(g,pid);return}
   /* lay down what we can, keeping at least one card (two if more are coming from the foot) */
   const plan=hpBotPlan(g,pid,lv);if(plan&&(plan.news.length||plan.adds.length)){if(hpPlay(g,pid,plan.news,plan.adds))return}
   h=g.h[pid];if(HX().b3meld&&g.inF[pid]&&!g.need){const b3=h.filter(c=>hp3(c)&&!hpRed(c));if(b3.length>=3&&h.length-b3.length===1&&hpCanGoOut(g,side)&&hpPlay(g,pid,[b3],[]))return}
@@ -28764,6 +28771,11 @@ function hpBotStep(g,q){const pid=q.id,lv=q.bot,side=hpSide(g,pid);if(g.turn!==p
   /* stuck holding one card it can't go out with: keep it and discard something else is impossible, so just pass the turn */
   g.drew=0;g.turn=hpNext(g,pid)}
 /* is the discard pile worth taking? black 3s and cards we can't use only make the hand bigger (and keep us out of the foot) */
+/* the people (not bots) on a player's side */
+const hpHumanMates=(g,pid)=>act().filter(p=>!p.bot&&p.id!==pid&&hpSide(g,p.id)===hpSide(g,pid));
+/* how eager bots are to take the pile: Careful / Normal / Eager */
+function hpBotWants(g,pid,lv){const st=HX().bpile||'normal';if(lv==='easy')return Math.random()<({careful:.2,eager:.75}[st]||.5)&&g.disc.length>=2;
+  return hpPileWorth(g,pid,lv)>=(lv==='hard'?1.5:1)+({careful:2,eager:-1}[st]||0)}
 function hpPileWorth(g,pid,lv){const side=hpSide(g,pid),h=g.h[pid],M=g.melds[side]||[],CA=HPCA(),cnt={};h.forEach(c=>{if(!hpWild(c)&&!hp3(c))cnt[hpRk(c)]=(cnt[hpRk(c)]||0)+1});
   const open=new Set(M.filter(m=>!m.b3).map(m=>hpMeldRank(m.c)));let v=0;const seen={};
   g.disc.forEach(c=>{if(hp3(c)){v+=hpRed(c)?(CA?1:.5):-2;return}if(hpWild(c)){v+=1.5;return}const r=hpRk(c);seen[r]=(seen[r]||0)+1;v+=open.has(r)||(cnt[r]||0)+seen[r]>=3?1:(cnt[r]||0)+seen[r]===2?.3:-.4});
@@ -28836,6 +28848,11 @@ function hpPlayUI(){const CA=HPCA(),W=hpW();if(!hpRes()&&S.hpg&&S.hpg.r!==S.hr)S
   else if(mine)status=down?'<b>Lay down or add to your side’s melds, then discard.</b>':`<b>Lay down at least ${hpMin(g,V.id)} points to get down, or just discard.</b>`;
   else if(turnP)status=`${botHead(turnP)}<b>${esc(nm(turnP))}</b> is playing…`;
   out+=`<div class="hfmin htstat"><span>${status}</span><span>${esc(g.msg||'')}</span></div>`;
+  {const A=g.pask,bq=A&&P.find(p=>p.id===A.pid);if(A&&bq&&V&&A.ans==null&&g.turn===A.pid&&hpSide(g,V.id)===hpSide(g,A.pid)&&!V.bot){const left=Math.max(0,Math.ceil((10000-(Date.now()-lkSeen('hpask:'+A.pid+':'+A.at,A.at)))/1000));
+    if(left>0)setTimeout(()=>{if(S.hpg&&S.hpg.pask===A||S.hpg&&S.hpg.pask&&S.hpg.pask.at===A.at)render()},1000);
+    out+=`<div class="panel hpask" role="alertdialog" aria-live="polite"><div class="rlab">${botHead(bq)}<b>${esc(nm(bq))} wants to take the pile</b> (${g.disc.length} card${g.disc.length===1?'':'s'}, top: ${esc(hpName(top))}).</div>
+      <div class="prow"><button class="btn primary" style="flex:1" data-a="hppask" data-k="1">Take it</button><button class="btn" style="flex:1" data-a="hppask" data-k="0">Draw instead</button></div>
+      <small class="hint">${left>0?`${esc(nm(bq))} decides in ${left}s if you don’t answer.`:`${esc(nm(bq))} is deciding…`}</small></div>`}}
   if(V)out+=`<div class="ohup"><span><b>${down?'Your side is down':`First meld: ${hpMin(g,V.id)} points`} ${CA?(g.frozen?' · the pile is frozen':''):` · ${g.inF[V.id]?'playing your foot':`foot: ${g.ft[V.id].length} cards waiting`}`}</b><br><small>To go out: ${esc(hpNeedTxt())} · ${g.deck.length} in the stock</small></span></div>`;
   out+=hpHelp(g,V,mine,CA,down,top);
   const canDraw=mine&&!g.drew,canTake=V&&hpTakeOk(g,V.id),dm=mine&&g.drew&&HPSEL.length===1;
@@ -28894,6 +28911,7 @@ function hpAct(a,b,k){const g=hpG();if(!g)return;
   if(a==='hppcard'){const c=b.dataset.c;if(HPSEL.includes(c))HPSEL=HPSEL.filter(x=>x!==c);else HPSEL=HPSEL.concat(c);return}
   if(a==='hppstage'){const side=hpSide(g,V.id),rk=hpMeldRank(HPSEL);if(hpB3(HPSEL)&&HX().b3meld){(HPSTAGE[V.id]=HPSTAGE[V.id]||[]).push(HPSEL.slice());HPSEL=[];toast('Black 3s go down only when you go out: one card left to discard, and your side has its books.');return}if(rk!=='W'&&(hpOpenOf(g,side,rk)>=0||(HPSTAGE[V.id]||[]).some(cs=>hpMeldRank(cs)===rk))){toast(HPCA()?`Your side already has a meld of ${hpLab(HPSEL.find(c=>!hpWild(c)))}s. Add to it instead.`:`Your side already has an unfinished meld of ${hpLab(HPSEL.find(c=>!hpWild(c)))}s. Add to it instead.`);return}if(HPSEL.length>=3&&hpMeldOk(HPSEL)){(HPSTAGE[V.id]=HPSTAGE[V.id]||[]).push(HPSEL.slice());HPSEL=[];vibe(10)}return}
   if(a==='hppunstage'){const st=HPSTAGE[V.id]||[];st.splice(+b.dataset.i,1);return}
+  if(a==='hppask'){if(lkq('hpAsk',V.id,k==='1'))vibe(12);return}
   if(g.turn!==V.id){toast(`It’s ${nmid(g.turn)}’s turn.`);return}
   if(a==='hppdeck'){if(g.drew){toast('You already drew.');return}HPSEL=[];if(lkq('hpDraw',V.id))vibe(12);return}
   if(a==='hpptake'){if(g.drew){toast('You already drew.');return}if(!hpTakeOk(g,V.id)){toast(HPCA()&&(g.frozen||!g.down[hpSide(g,V.id)])?'The pile is frozen: you need two natural cards that match the top card.':hpTakeWhy(g,V.id,hpTop(g))+'.');return}HPSEL=[];if(lkq('hpTake',V.id))vibe([12,20,12]);return}
@@ -31785,6 +31803,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='9bc158';window.FT_VER='3.645';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='484c8a';window.FT_VER='3.646';</script>
 </body>
 </html>
