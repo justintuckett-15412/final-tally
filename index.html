@@ -26385,7 +26385,7 @@ function hintDescribe(G,g,pid,calls){if(!calls.length)return null;const [n,a]=ca
     case 'pzHit':return {t:`Add your ${pzName(a[2])} to ${nmo(a[3])} group`,c:a[2]};
     case 'pzDiscard':return {t:`Discard the ${pzName(a[2])}`+(a[3]?` and skip ${nmid(a[3])}`:''),c:a[2],why:pzS(a[2])?'A Skip slows down whoever is closest to going out.':'It helps your phase the least.'};
     case 'pzPass':case 'pzTakeSkip':return {t:n==='pzPass'?`Pass the Skip to ${nmid(a[2])}`:'Take the Skip yourself'};
-    case 'fcDraw':return {t:a[2]==='disc'?`Take the ${fcName(fcTopD(g))} from the discard pile`:'Draw from the deck'};
+    case 'fcDraw':return {t:a[2]==='disc'?`Take the ${fcName(fcTopD(g))} from the discard pile`:'Draw from the deck',why:fcTopWhy(g,pid,a[2]==='disc')};
     case 'fcDiscard':return {t:`Discard the ${fcName(a[2])}`+(a[3]?' and go out!':''),c:a[2],why:'It fits your groups the least.'};
     case 'hpDraw':return {t:'Draw from the deck'};case 'hpTake':return {t:'Take the discard pile!',why:'You can meld the top card right away.'};
     case 'hpPlay':{const cs=(a[2]||[]).flat().concat((a[3]||[]).flatMap(x=>x.cs||[]));return {t:`Lay down: ${cs.map(hpName).join(', ')}`,c:cs[0]}}
@@ -28276,10 +28276,33 @@ function fcEnd(g){g.ps.forEach(id=>{const p=act().find(q=>q.id===id);if(!p)retur
   g.phase='done';g.turn=null;S.hr=Math.max(S.hr||0,g.r);g.msg+=' The round is over.';{const t=g.ps.map(id=>`${nmid(id)} ${g.lay[id]?g.lay[id].pen:0}`).join(' · ');gLog(g,`Points: ${t}`,'🧮');gAnn(g,`Round ${g.r+1} is over`,t,'🏁')}}
 
 /* ---------------- computer players ---------------- */
+/* Take the face-up card, or draw from the deck? Compares the hand you'd keep with the top card against a typical card
+   from the deck: points left after laying down books and runs, minus credit for leftover cards that are close to one
+   (a pair, or same suit within 2). So a low card that matches nothing no longer beats the deck just because it's low. */
+function fcKeepVal(cs,k){const B=fcBest(cs,k),L=B.left.filter(c=>!fcWild(c,k));let near=0;
+  L.forEach((a,i)=>L.forEach((b,j)=>{if(j<=i)return;if(fcRk(a)===fcRk(b))near+=1;else if(fcSu(a)===fcSu(b)&&Math.abs(fcRk(a)-fcRk(b))<=2)near+=.7}));
+  return B.pen-near*Math.min(6,k/2+1)}
+function fcAfterDraw(h,c,k){let best=1e9;h.concat(c).forEach((d,i,all)=>{if(d===c&&!fcWild(c,k)&&i===all.length-1&&h.length>2)return;const v=fcKeepVal(all.filter((x,j)=>j!==i),k);if(v<best)best=v});return best}
+/* the hint's reason for taking (or leaving) the face-up card */
+function fcTopWhy(g,pid,take){const k=g.k,h=g.h[pid],t=fcTopD(g);if(!t)return '';const T=fcName(t);
+  if(fcWild(t,k))return `The ${T} is wild: it fits anything.`;
+  if(take&&fcCanOut(h.concat(t),k))return `With the ${T} you can go out.`;
+  let best=null;h.forEach(d=>{const B=fcBest(h.filter(x=>x!==d).concat(t),k);if(!best||B.pen<best.pen)best=B});
+  const grp=best&&best.groups.find(G=>G.includes(t)),nat=grp?grp.filter(c=>!fcWild(c,k)):[],isRun=nat.some(c=>fcRk(c)!==fcRk(t));
+  if(grp)return isRun?`It fits a run in ${FCSUN[fcSu(t)]}.`:`It makes a book of ${fcRkName(t)}s.`;
+  const close=h.filter(c=>!fcWild(c,k)&&(fcRk(c)===fcRk(t)||fcSu(c)===fcSu(t)&&Math.abs(fcRk(c)-fcRk(t))<=2));
+  if(take)return close.length?`It’s close to a ${close.some(c=>fcRk(c)===fcRk(t))?'book':'run'} with your ${fcName(close[0])}.`:`It’s low, and it swaps out a high card.`;
+  return close.length?`It’s only close to your ${fcName(close[0])}; a fresh card from the deck is a better bet.`:`The ${T} doesn’t fit anything in your hand, so the deck is a better bet.`}
+function fcTakeTop(g,pid,lv){const k=g.k,h=g.h[pid],top=fcTopD(g);if(!top)return false;
+  if(fcWild(top,k))return lv!=='easy'||Math.random()<.6;
+  if(fcCanOut(h.concat(top),k))return true;
+  const withT=Math.min(...h.map(d=>fcKeepVal(h.filter(x=>x!==d).concat(top),k)));
+  /* a typical deck card: one of each rank in a spread of suits, a joker counted at half weight */
+  let sum=0,wt=0;FCRK.split('').forEach((r,i)=>{const c=r+FCSU[i%5]+'#q'+i;sum+=fcAfterDraw(h,c,k);wt+=1});sum+=.5*fcAfterDraw(h,'ZZ#q',k);wt+=.5;const deck=sum/wt;
+  const gain=deck-withT;return lv==='easy'?gain>0&&Math.random()<.5:gain>(lv==='hard'?0:1.5)}
 function fcBotStep(g,q){const pid=q.id,lv=q.bot,k=g.k,h=g.h[pid];if(g.turn!==pid||g.phase!=='play')return;
   if(!g.drew){const top=fcTopD(g);let take=false;
-    if(top){if(fcWild(top,k))take=lv!=='easy'||Math.random()<.6;else{const now=fcBest(h,k).pen,withT=Math.min(...h.map(d=>fcBest(h.filter(x=>x!==d).concat(top),k).pen));
-      const gain=now-withT;take=lv==='easy'?gain>0&&Math.random()<.4:gain>(lv==='hard'?0:2)}}
+    if(top)take=fcTakeTop(g,pid,lv);
     fcDraw(g,pid,take?'disc':'deck');return}
   if(!g.out){const d=fcCanOut(h,k);if(d&&(lv!=='easy'||Math.random()<.85)){fcDiscard(g,pid,d,true);return}}
   /* pick the discard that leaves the fewest points (hard also keeps cards that are close to a book or run) */
@@ -31804,6 +31827,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='5fcafc';window.FT_VER='3.648';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='d822d4';window.FT_VER='3.649';</script>
 </body>
 </html>
