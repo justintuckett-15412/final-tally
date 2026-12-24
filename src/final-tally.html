@@ -26344,7 +26344,7 @@ const hintSb=c=>!c?'card':c.startsWith('W')?'Skip-Bo card':c.split('#')[0];
 function hintDescribe(G,g,pid,calls){if(!calls.length)return null;const [n,a]=calls[0],nmo=o=>o===pid?'your':nmid(o)+'’s';
   const all=n0=>calls.filter(c=>c[0]===n0);
   switch(n){
-    case 'pzDraw':return {t:a[2]==='disc'?`Take the ${pzName(pzTop(g))} from the discard pile`:'Draw from the deck',c:a[2]==='disc'?pzTop(g):null};
+    case 'pzDraw':return {t:a[2]==='disc'?`Take the ${pzName(pzTop(g))} from the discard pile`:'Draw from the deck',c:a[2]==='disc'?pzTop(g):null,why:pzTopWhy(g,pid,a[2]==='disc')};
     case 'pzLay':return {t:'You can lay down your phase now!',why:'Tap Lay it down.'};
     case 'pzHit':return {t:`Add your ${pzName(a[2])} to ${nmo(a[3])} group`,c:a[2]};
     case 'pzDiscard':return {t:`Discard the ${pzName(a[2])}`+(a[3]?` and skip ${nmid(a[3])}`:''),c:a[2],why:pzS(a[2])?'A Skip slows down whoever is closest to going out.':'It helps your phase the least.'};
@@ -26359,7 +26359,8 @@ function hintDescribe(G,g,pid,calls){if(!calls.length)return null;const [n,a]=ca
     case 'cfPlay':return {t:`Play the ${mtNm(a[2])}`,c:a[2]};
     case 'sbPlay':{const src=a[2]||{},c=sbCard(g,pid,src);return {t:`Play your ${hintSb(c)} from your ${src.f==='hand'?'hand':src.f==='stock'?'stock pile':'discard pile'} on building pile ${a[3]+1}`,c}}
     case 'sbDiscard':return {t:`End your turn: put the ${hintSb(a[2])} on discard pile ${a[3]+1}`,c:a[2]};
-    case 'gpTake':return {t:a[2]==='disc'?'Take the top card of the discard pile':'Draw from the deck'};
+    case 'gpTake':return {t:a[2]==='disc'?'Take the top card of the discard pile':'Draw from the deck',why:gpTopWhy(g,pid,a[2]==='disc'?[gpTop(g)]:[gpTop(g)],a[2]==='disc')};
+    case 'gpnTake':{const k=a[2]==='d1'?1:0,tk=a[2]!=='deck';return {t:tk?`Take the top card of discard pile ${k+1}`:'Draw from the deck',why:gpTopWhy(g,pid,tk?[gpTopK(g,k)]:[gpTopK(g,0),gpTopK(g,1)],tk)}}
     case 'gpPlace':return {t:`Swap it into spot ${a[2]+1} of your grid`};case 'gpToss':return {t:'Toss it, then flip a face-down card'};case 'gpFlipOne':case 'gpFlipStart':return {t:`Flip spot ${(a[2]||0)+1}`};
     case 'gpnPile':return {t:'Put it on a discard pile'};case 'gpnBounce':return {t:'Bounce the matching card to another spot'};case 'gpnHz':return {t:'Skip the Hazard'};
     case 'unPlayCard':return {t:`Play the ${unName(g,a[1])}`+(a[2]&&a[2].col?` and pick ${UNCOL[a[2].col][0].toLowerCase()}`:''),c:a[1]};
@@ -26376,7 +26377,7 @@ function hintDescribe(G,g,pid,calls){if(!calls.length)return null;const [n,a]=ca
   }return null}
 function hintCompute(){const G=S.game,spec=HINTGAMES[G];if(!spec)return null;const V=spec[1](),g0=S[spec[0]];if(!V||!g0)return {t:'Hints show up when it’s your turn.'};
   const pid=V.id,real=S,saved={},calls=[];const stub=['playCard','vibe','toast','render','save','sfx','playSfx','lkPush','pst'];
-  const names=['pzDraw','pzLay','pzHit','pzDiscard','pzPass','pzTakeSkip','fcDraw','fcDiscard','hpDraw','hpTake','hpPlay','hpDiscard','mtPlay','mtDraw','mtPass','mtBuilt','cfPlay','cfDraw','cfPass','sbPlay','sbDiscard','gpTake','gpPlace','gpToss','gpFlipOne','gpFlipStart','gpnPile','gpnBounce','gpnHz','unPlayCard','unDrawAct','unKeepAct','unChallenge','unCallUno','unSwap','unAim','dosMatch','dosLay','dosDraw','dosEnd','qpDraw','qpStop','qpFlask','qpAnswer','qpHA','qpChoose','qpWitch','qpSeen'];
+  const names=['pzDraw','pzLay','pzHit','pzDiscard','pzPass','pzTakeSkip','fcDraw','fcDiscard','hpDraw','hpTake','hpPlay','hpDiscard','mtPlay','mtDraw','mtPass','mtBuilt','cfPlay','cfDraw','cfPass','sbPlay','sbDiscard','gpTake','gpnTake','gpPlace','gpToss','gpFlipOne','gpFlipStart','gpnPile','gpnBounce','gpnHz','unPlayCard','unDrawAct','unKeepAct','unChallenge','unCallUno','unSwap','unAim','dosMatch','dosLay','dosDraw','dosEnd','qpDraw','qpStop','qpFlask','qpAnswer','qpHA','qpChoose','qpWitch','qpSeen'];
   let out=null;HINTRUN=true;const was=LKOPTR;LKOPTR=true;
   try{S=JSON.parse(JSON.stringify(real));const g=S[spec[0]],q={...act().find(p=>p.id===pid),bot:'hard'};
     stub.forEach(n=>{if(typeof window[n]==='function'){saved[n]=window[n];window[n]=()=>{}}});
@@ -28257,6 +28258,20 @@ function fcTopWhy(g,pid,take){const k=g.k,h=g.h[pid],t=fcTopD(g);if(!t)return ''
   const close=h.filter(c=>!fcWild(c,k)&&(fcRk(c)===fcRk(t)||fcSu(c)===fcSu(t)&&Math.abs(fcRk(c)-fcRk(t))<=2));
   if(take)return close.length?`It’s close to a ${close.some(c=>fcRk(c)===fcRk(t))?'book':'run'} with your ${fcName(close[0])}.`:`It’s low, and it swaps out a high card.`;
   return close.length?`It’s only close to your ${fcName(close[0])}; a fresh card from the deck is a better bet.`:`The ${T} doesn’t fit anything in your hand, so the deck is a better bet.`}
+/* Phase 10: why take (or leave) the face-up card */
+function pzTopWhy(g,pid,take){const t=pzTop(g),h=g.h[pid];if(!t)return '';const T=pzName(t);
+  if(pzS(t))return 'A Skip on top can’t be picked up.';
+  if(pzW(t))return 'A Wild fits any set or run.';
+  if(!g.made[pid]){const spec=pzSpec(g.on[pid]),a=pzNeed(h,spec),b=pzNeed(h.concat(t),spec);
+    return take?`It gets you closer to your phase (${a} card${a===1?'':'s'} short now, ${b} with it).`:`The ${T} doesn’t get you closer to your phase, so the deck is a better bet.`}
+  const fits=Object.entries(g.lay).find(([q,gs])=>gs.some(gr=>pzHitOk(gr,t)));
+  return take?(fits?`You can lay it on ${fits[0]===pid?'your':nmid(fits[0])+'’s'} cards on the table.`:'It helps your hand.'):`The ${T} doesn’t fit anything on the table, so the deck is a better bet.`}
+/* Golf, Skyjo, Gnoming A Round: why take (or leave) a face-up card */
+function gpTopWhy(g,pid,tops,take){const cells=g.h[pid],now=gpEval(g,cells);let best=null;
+  tops.filter(Boolean).forEach(c=>cells.forEach((x,i)=>{if(x.gone)return;const e=gpEval(g,gpWith(cells,i,c));if(!best||e<best.e)best={i,e,c}}));
+  if(!best)return '';const save=Math.round(now-best.e),nm=gpName(g,best.c);
+  if(take)return save>0?`The ${nm} goes in spot ${best.i+1} and saves about ${save} point${save===1?'':'s'}.`:`The ${nm} fits your grid best.`;
+  return save>=2?`The ${nm} would only save about ${save} points; a fresh card from the deck is likely better.`:`The ${nm} doesn’t make your grid better, so the deck is a better bet.`}
 function fcTakeTop(g,pid,lv){const k=g.k,h=g.h[pid],top=fcTopD(g);if(!top)return false;
   if(fcWild(top,k))return lv!=='easy'||Math.random()<.6;
   if(fcCanOut(h.concat(top),k))return true;
