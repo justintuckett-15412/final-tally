@@ -28271,6 +28271,10 @@ function gpTopWhy(g,pid,tops,take){const cells=g.h[pid],now=gpEval(g,cells);let 
   tops.filter(Boolean).forEach(c=>cells.forEach((x,i)=>{if(x.gone)return;const e=gpEval(g,gpWith(cells,i,c));if(!best||e<best.e)best={i,e,c}}));
   if(!best)return '';const save=Math.round(now-best.e),nm=gpName(g,best.c);
   if(take)return save>0?`The ${nm} goes in spot ${best.i+1} and saves about ${save} point${save===1?'':'s'}.`:`The ${nm} fits your grid best.`;
+  /* two face-up piles (Gnoming): talk about both cards */
+  const T=tops.filter(Boolean);if(T.length>1){const sv=T.map(c=>{let b=now;cells.forEach((x,i)=>{if(!x.gone){const e=gpEval(g,gpWith(cells,i,c));if(e<b)b=e}});return {n:gpName(g,c),s:Math.round(now-b)}});
+    if(sv.every(x=>x.s<2))return `Neither the ${sv[0].n} nor the ${sv[1].n} makes your grid better, so the deck is a better bet.`;
+    return `The ${sv[0].n} would save about ${Math.max(0,sv[0].s)} and the ${sv[1].n} about ${Math.max(0,sv[1].s)} points; a fresh card from the deck is likely better.`}
   return save>=2?`The ${nm} would only save about ${save} points; a fresh card from the deck is likely better.`:`The ${nm} doesn’t make your grid better, so the deck is a better bet.`}
 function fcTakeTop(g,pid,lv){const k=g.k,h=g.h[pid],top=fcTopD(g);if(!top)return false;
   if(fcWild(top,k))return lv!=='easy'||Math.random()<.6;

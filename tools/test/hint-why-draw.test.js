@@ -19,6 +19,8 @@ const GAMES=[['phase10','PTX','pzg'],['golf','GFX','gpg'],['skyjo','SKX','gpg'],
       const d=document.querySelector('[data-a=pzpdeck],[data-a=gppdeck],[data-a=gpndeck],[data-a$=deck]');if(d)d.click();return out});
     if(r&&!seen.find(x=>x.t===r.t&&x.why===r.why))seen.push(r);await W(500)}
   const good=seen.length&&seen.every(x=>x.why&&(/deck/i.test(x.t)?/(deck|better|Skip)/i.test(x.why):!/better bet/.test(x.why)));
+  if(gm==='gnome'){const two=await page.evaluate(()=>{const g=S.gpg,me=act()[0].id;g.dps=g.dps||[[],[]];[0,1].forEach(k=>{g.dps[k]=g.dps[k]||[];if(!g.dps[k].length&&g.deck&&g.deck.length)g.dps[k].push(g.deck.pop())});const a=gpTopK(g,0),b=gpTopK(g,1);if(!a||!b)return 'no piles:'+JSON.stringify(g.dps).slice(0,80);return gpTopWhy(g,me,[a,b],false)});
+    ok('gnome: with two face-up piles, the deck advice mentions both cards',/Neither the .+ nor the |would save about .+ and the /.test(two),two)}
   ok(`${gm}: the draw hint says why, and the reason matches the advice`,good,seen);
   ok(`${gm}: no page errors`,!errs.length,errs.slice(0,2));await ctx.close()}
  await done(b)})();
