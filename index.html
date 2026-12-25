@@ -1369,6 +1369,8 @@ body:has(.hthand) .hthand .htc.ok{touch-action:none}
 .fchand .htc{--cw:50px;transition:transform .12s}
 .fchand .htc[aria-pressed="true"]{transform:translateY(-10px);box-shadow:0 0 0 2.5px var(--accent),0 4px 10px rgba(0,0,0,.25)}
 .fchand .htc.new{box-shadow:0 0 0 2.5px #3b82f6,0 0 14px 4px rgba(59,130,246,.65)}.fchand .htc.new.sel{box-shadow:0 0 0 3px var(--accent),0 0 14px 5px rgba(59,130,246,.65)}
+.fcgadd{margin-top:4px;font-size:13px;padding:4px 10px;animation:pop .25s ease-out}
+.fcgrp:has(.fcgadd){border-color:#3b82f6;box-shadow:0 0 0 2px rgba(59,130,246,.35)}
 .fcgx{position:absolute;top:-9px;right:-9px;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);font-size:12px;line-height:1;padding:0;color:var(--muted)}
 .fclay{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.fclay .fcgrp{padding:4px;border-radius:9px}.fclay .fcgc{gap:2px}
 .fcsum+.fcsum{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
@@ -28352,10 +28354,12 @@ function fcCardEl(c,o={}){const tag=o.btn?'button':'span',k=o.k,attr=o.btn?` dat
   const s=fcSu(c),n=fcRk(c),lab=n<=10?String(n):fcRkName(c)[0],w=k&&n===k;
   return `<${tag} class="${cls}${w?' fcw':''}" style="--fs:${FCCOL[s]}"${attr} aria-label="${fcName(c)}${w?', wild':''}${o.sel?', picked':''}"><b${lab.length>1?' class="ten"':''}>${lab}</b><i>${FCSYM[s]}</i><em>${FCSYM[s]}</em>${w?'<small>WILD</small>':''}</${tag}>`}
 const fcBackEl=(o={})=>`<span class="htc fcc fcback${o.mini?' mini':''}" aria-hidden="true"><em>♛</em></span>`;
-const fcGroupHtml=(cs,k,o={})=>`<div class="fcgrp${o.cls?' '+o.cls:''}"${o.pile!==undefined?` data-pile="${o.pile}"`:''}>${o.lab?`<small class="fcgl">${o.lab}</small>`:''}<div class="fcgc">${cs.map(c=>fcCardEl(c,{k,mini:o.mini,btn:o.btn,sel:o.sel&&o.sel.includes(c),cls:(o.got===c?'new':'')+(o.drag?' hodrag':'')})).join('')}</div>${o.x!==undefined?`<button class="fcgx" data-a="fcpungroup" data-i="${o.x}" aria-label="Break up this group">✕</button>`:''}</div>`;
+const fcGroupHtml=(cs,k,o={})=>`<div class="fcgrp${o.cls?' '+o.cls:''}"${o.pile!==undefined?` data-pile="${o.pile}"`:''}>${o.lab?`<small class="fcgl">${o.lab}</small>`:''}<div class="fcgc">${cs.map(c=>fcCardEl(c,{k,mini:o.mini,btn:o.btn,sel:o.sel&&o.sel.includes(c),cls:(o.got===c?'new':'')+(o.drag?' hodrag':'')})).join('')}</div>${o.x!==undefined?`<button class="fcgx" data-a="fcpungroup" data-i="${o.x}" aria-label="Break up this group">✕</button>`:''}${o.add!==undefined?`<button class="btn sm primary fcgadd" data-a="fcpadd" data-i="${o.add}">＋ Add the picked card${(o.sel||[]).length===1?'':'s'}</button>`:''}</div>`;
 const fcLayHtml=(b,k)=>`<div class="fclay">${b.groups.map(gr=>fcGroupHtml(gr,k,{mini:true})).join('')}${b.left.length?fcGroupHtml(b.left,k,{mini:true,cls:'loose',lab:`${b.pen} left`}):''}</div>`;
 /* the groups I made myself (Arrange myself), cleaned up against my current hand */
-function fcMine(g,pid){const h=g.h[pid]||[],used={};const gs=(FCARR[pid]||[]).map(gr=>gr.filter(c=>h.includes(c)&&!used[c]&&(used[c]=1))).filter(gr=>gr.length>=3&&fcIsMeld(gr,g.k));FCARR[pid]=gs;return {groups:gs,loose:fcSort(h.filter(c=>!used[c]),g.k)}}
+/* a group in play order: a run low to high with each wild in the gap it fills (8, wild, 10); a book with wilds last */
+function fcLine(cs,k){const N=cs.filter(c=>!fcWild(c,k)),W=cs.filter(c=>fcWild(c,k));if(!N.length)return cs.slice();const book=N.every(c=>fcRk(c)===fcRk(N[0]));return fcOrder({t:book?'book':'run',c:N,w:W},k)}
+function fcMine(g,pid){const h=g.h[pid]||[],used={};const gs=(FCARR[pid]||[]).map(gr=>gr.filter(c=>h.includes(c)&&!used[c]&&(used[c]=1))).filter(gr=>gr.length>=3&&fcIsMeld(gr,g.k)).map(gr=>fcLine(gr,g.k));FCARR[pid]=gs;return {groups:gs,loose:fcSort(h.filter(c=>!used[c]),g.k)}}
 /* step-by-step help: Five Crowns */
 function fcHelp(g,V,mine,last,top,r){if(!V||!helpOn(V)||!mine||g.phase!=='play')return '';
   const draw=`Draw: tap the deck, or take the ${esc(fcName(top))} from the discard pile`;
@@ -28388,7 +28392,7 @@ function fcPlayUI(){if(!fcRes()&&S.fcg&&S.fcg.r!==S.hr)S.hr=S.fcg.r;const X=FCX(
     if(help)out+=`<div class="seg fcarr"><button data-a="fcparr" data-v="auto" aria-pressed="${!self}">🪄 Sort into groups</button><button data-a="fcparr" data-v="self" aria-pressed="${self}">✋ Arrange myself</button></div>`;
     let groups,loose,piles=null;if(self){const m=fcMine(g,V.id);groups=m.groups;piles=hoPiles(V.id,m.loose);loose=piles.flat()}else{const b=fcBest(h,k);groups=b.groups;loose=fcSort(b.left,k)}
     if(self)out+=hoBar({piles:true});
-    out+=`<div class="fchand" aria-label="Your cards">${groups.map((gr,i)=>fcGroupHtml(gr,k,{btn:true,sel,got:g.got,cls:'ok',lab:fcIsBook(gr,k)?'Book':'Run',x:self?i:undefined})).join('')}${piles?piles.map((pl,i)=>fcGroupHtml(pl,k,{btn:true,sel,got:g.got,cls:'loose',drag:true,pile:i,lab:i===0?(groups.length||piles.length>1?'Your hand':''):`Pile ${i+1}`})).join('')+'<div class="honew">＋ New pile</div>':loose.length?fcGroupHtml(loose,k,{btn:true,sel,got:g.got,cls:'loose',lab:groups.length?'Not in a group':''}):''}</div>`;
+    out+=`<div class="fchand" aria-label="Your cards">${groups.map((gr,i)=>fcGroupHtml(gr,k,{btn:true,sel,got:g.got,cls:'ok',lab:fcIsBook(gr,k)?'Book':'Run',x:self?i:undefined,add:self&&sel.length&&!sel.some(c=>gr.includes(c))&&fcIsMeld(gr.concat(sel),k)?i:undefined})).join('')}${piles?piles.map((pl,i)=>fcGroupHtml(pl,k,{btn:true,sel,got:g.got,cls:'loose',drag:true,pile:i,lab:i===0?(groups.length||piles.length>1?'Your hand':''):`Pile ${i+1}`})).join('')+'<div class="honew">＋ New pile</div>':loose.length?fcGroupHtml(loose,k,{btn:true,sel,got:g.got,cls:'loose',lab:groups.length?'Not in a group':''}):''}</div>`;
     /* what can I do right now? */
     const btns=[];let tip='';
     if(mine&&g.drew){
@@ -28421,7 +28425,8 @@ function fcAct(a,b,k){const g=fcG();if(!g)return;
   if(a==='fcpdeal'){if(!fcRes()||g.phase!=='done')return;S.hr=fcCur()+1;fcDeal(S.hr);window.scrollTo(0,0);return}
   const V=fcViewer();if(!V)return;
   if(a==='fcpcard'){const c=b.dataset.c,self=!FCX().help||FCX().arr==='self';if(FCSEL.includes(c))FCSEL=FCSEL.filter(x=>x!==c);else FCSEL=self?FCSEL.concat(c):[c];return}
-  if(a==='fcpgroup'){if(FCSEL.length>=3&&fcIsMeld(FCSEL,g.k)){const gs=(FCARR[V.id]||[]).map(gr=>gr.filter(c=>!FCSEL.includes(c)));FCARR[V.id]=gs.concat([FCSEL.slice()]);FCSEL=[];vibe(10)}return}
+  if(a==='fcpgroup'){if(FCSEL.length>=3&&fcIsMeld(FCSEL,g.k)){const gs=(FCARR[V.id]||[]).map(gr=>gr.filter(c=>!FCSEL.includes(c)));FCARR[V.id]=gs.concat([fcLine(FCSEL,g.k)]);FCSEL=[];vibe(10)}return}
+  if(a==='fcpadd'){const gs=FCARR[V.id]||[],gr=gs[+b.dataset.i],add=FCSEL.filter(c=>gr&&!gr.includes(c));if(gr&&add.length&&fcIsMeld(gr.concat(add),g.k)){gs.forEach((x,j)=>{if(j!==+b.dataset.i)gs[j]=x.filter(c=>!add.includes(c))});gs[+b.dataset.i]=fcLine(gr.concat(add),g.k);FCSEL=[];vibe(10)}return}
   if(a==='fcpungroup'){const gs=FCARR[V.id]||[];gs.splice(+b.dataset.i,1);return}
   if(g.turn!==V.id){toast(`It’s ${nmid(g.turn)}’s turn.`);return}
   if(a==='fcpundo'){FCSEL=[];if(lkq('fcBack',V.id))vibe(10);else toast('Too late to go back.');return}
@@ -30947,7 +30952,7 @@ document.addEventListener('click',e=>{
   if(/^tqp[a-z]+$/.test(a)&&S.game==='tripoley'&&tqOn()&&S.started){tqAct(a,b,k);save();render();return}
   if(/^nrp[a-z]+$/.test(a)&&S.game==='nerts'&&nrOn()&&S.started){nrAct(a,b,k);save();render();return}
   if(/^hpp[a-z]+$/.test(a)&&HFE()&&hpOn()&&S.started){hpAct(a,b,k);save();render();return}
-  if(/^fcp(deck|take|card|disc|out|group|ungroup|arr|show|deal|lastok|sort|discpile|undo)$/.test(a)&&S.game==='crowns'&&fcOn()&&S.started){fcAct(a,b,k);save();render();return}
+  if(/^fcp(deck|take|card|disc|out|group|ungroup|add|arr|show|deal|lastok|sort|discpile|undo)$/.test(a)&&S.game==='crowns'&&fcOn()&&S.started){fcAct(a,b,k);save();render();return}
   if(/^sbp(src|disc|build|show|deal|pass|undo)$/.test(a)&&S.game==='skipbo'&&sbOn()&&S.started){sbAct(a,b,k);save();render();return}
   if(/^mtp(tile|train|draw|pass|done|show|deal|undo)$/.test(a)&&S.game==='mextrain'&&mtOn()&&S.started){mtAct(a,b,k);save();render();return}
   if(/^dnp[a-z]+$/.test(a)&&S.game==='dominion'&&dnOn()&&S.started){dnAct(a,b,k);save();render();return}
@@ -31846,6 +31851,6 @@ render();
 <script type="module" src="fb-firebase.js"></script>
 <script type="module" src="lan.js"></script>
 <script>(function(){var ms=document.querySelectorAll('meta[name=theme-color]');function t(){try{var c=getComputedStyle(document.body).backgroundColor;for(var i=0;i<ms.length;i++)if(c&&ms[i].content!==c)ms[i].content=c;var n=(c.match(/\d+/g)||[255,255,255]).slice(0,3).reduce(function(x,y){return x+ +y},0),cs=n<384?'dark':'light',cm=document.querySelector('meta[name=color-scheme]');if(cm&&cm.content!==cs)cm.content=cs;if(document.documentElement.style.colorScheme!==cs)document.documentElement.style.colorScheme=cs;var mf=document.getElementById('mf'),mh=cs==='dark'?'manifest-dark.webmanifest':'manifest.webmanifest';if(mf&&mf.getAttribute('href')!==mh)mf.setAttribute('href',mh)}catch(e){}}t();setTimeout(t,300);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){setTimeout(t,50)})}catch(e){}new MutationObserver(t).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']})})();</script>
-<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='4d1efb';window.FT_VER='3.652';</script>
+<script>if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if('serviceWorker' in navigator){var hadSW=!!navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW||window.FT_UPD)return;window.FT_UPD=1;var safe=function(){try{return typeof S!=='undefined'&&S.screen==='home'&&!S.demo&&!document.querySelector('input:focus,.sheet-bg')}catch(e){return false}};if(Date.now()-t0<15000&&safe()){location.reload();return}var iv=setInterval(function(){if(safe()){clearInterval(iv);location.reload()}},1500)})}window.FT_BUILD='f37d9c';window.FT_VER='3.653';</script>
 </body>
 </html>
