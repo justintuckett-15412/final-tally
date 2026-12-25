@@ -1333,6 +1333,7 @@ body:has(.hthand) .hthand .htc.ok{touch-action:none}
 .fchand .htc{--cw:50px;transition:transform .12s}
 .fchand .htc[aria-pressed="true"]{transform:translateY(-10px);box-shadow:0 0 0 2.5px var(--accent),0 4px 10px rgba(0,0,0,.25)}
 .fchand .htc.new{box-shadow:0 0 0 2.5px #3b82f6,0 0 14px 4px rgba(59,130,246,.65)}.fchand .htc.new.sel{box-shadow:0 0 0 3px var(--accent),0 0 14px 5px rgba(59,130,246,.65)}
+.fcgends{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 .fcgadd{margin-top:4px;font-size:13px;padding:4px 10px;animation:pop .25s ease-out}
 .fcgrp:has(.fcgadd){border-color:#3b82f6;box-shadow:0 0 0 2px rgba(59,130,246,.35)}
 .fcgx{position:absolute;top:-9px;right:-9px;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);font-size:12px;line-height:1;padding:0;color:var(--muted)}
@@ -17355,7 +17356,7 @@ function cnVoteHtml(g,V,R){if(g.phase!=='guess'||!R.t||g.turn!==R.t)return '';co
 function cnPanelMode(g,V,R){if(!g||g.phase==='teams'&&!cnLinked()||cnBig())return '';
   if(!cnLinked())return g.phase==='clue'?'clue':g.phase==='guess'?'solo':'';
   if(!V||!R.t)return '';if(g.phase==='clue'&&R.spy&&g.turn===R.t)return 'clue';return 'chat'}
-let CNNUDGE=null,CNFLIP={gid:null,t:{}};
+let FCFREED=null,CNNUDGE=null,CNFLIP={gid:null,t:{}};
 /* flip a word the first time THIS phone sees it revealed (not by the host's clock), so a slow phone still sees the flip once, and never twice */
 function cnFlipNow(g,i){if(CNFLIP.gid!==g.gid){CNFLIP={gid:g.gid,t:{}};g.rev.forEach((v,j)=>{if(v)CNFLIP.t[j]=0})}
   if(!(i in CNFLIP.t))CNFLIP.t[i]=Date.now();return Date.now()-CNFLIP.t[i]<650}
@@ -28318,12 +28319,21 @@ function fcCardEl(c,o={}){const tag=o.btn?'button':'span',k=o.k,attr=o.btn?` dat
   const s=fcSu(c),n=fcRk(c),lab=n<=10?String(n):fcRkName(c)[0],w=k&&n===k;
   return `<${tag} class="${cls}${w?' fcw':''}" style="--fs:${FCCOL[s]}"${attr} aria-label="${fcName(c)}${w?', wild':''}${o.sel?', picked':''}"><b${lab.length>1?' class="ten"':''}>${lab}</b><i>${FCSYM[s]}</i><em>${FCSYM[s]}</em>${w?'<small>WILD</small>':''}</${tag}>`}
 const fcBackEl=(o={})=>`<span class="htc fcc fcback${o.mini?' mini':''}" aria-hidden="true"><em>♛</em></span>`;
-const fcGroupHtml=(cs,k,o={})=>`<div class="fcgrp${o.cls?' '+o.cls:''}"${o.pile!==undefined?` data-pile="${o.pile}"`:''}>${o.lab?`<small class="fcgl">${o.lab}</small>`:''}<div class="fcgc">${cs.map(c=>fcCardEl(c,{k,mini:o.mini,btn:o.btn,sel:o.sel&&o.sel.includes(c),cls:(o.got===c?'new':'')+(o.drag?' hodrag':'')})).join('')}</div>${o.x!==undefined?`<button class="fcgx" data-a="fcpungroup" data-i="${o.x}" aria-label="Break up this group">✕</button>`:''}${o.add!==undefined?`<button class="btn sm primary fcgadd" data-a="fcpadd" data-i="${o.add}">＋ Add the picked card${(o.sel||[]).length===1?'':'s'}</button>`:''}</div>`;
+const fcGroupHtml=(cs,k,o={})=>`<div class="fcgrp${o.cls?' '+o.cls:''}"${o.pile!==undefined?` data-pile="${o.pile}"`:''}>${o.lab?`<small class="fcgl">${o.lab}</small>`:''}<div class="fcgc">${cs.map(c=>fcCardEl(c,{k,mini:o.mini,btn:o.btn,sel:o.sel&&o.sel.includes(c),cls:(o.got===c?'new':'')+(o.drag?' hodrag':'')})).join('')}</div>${o.x!==undefined?`<button class="fcgx" data-a="fcpungroup" data-i="${o.x}" aria-label="Break up this group">✕</button>`:''}${o.add!==undefined?(o.ends?`<div class="fcgends">${o.ends.lo?`<button class="btn sm primary fcgadd" data-a="fcpadd" data-i="${o.add}" data-end="lo">◀ as a ${fcRkName2(o.ends.lo)}</button>`:''}${o.ends.hi?`<button class="btn sm primary fcgadd" data-a="fcpadd" data-i="${o.add}" data-end="hi">as a ${fcRkName2(o.ends.hi)} ▶</button>`:''}</div>`:`<button class="btn sm primary fcgadd" data-a="fcpadd" data-i="${o.add}">＋ Add the picked card${(o.sel||[]).length===1?'':'s'}</button>`):''}</div>`;
 const fcLayHtml=(b,k)=>`<div class="fclay">${b.groups.map(gr=>fcGroupHtml(gr,k,{mini:true})).join('')}${b.left.length?fcGroupHtml(b.left,k,{mini:true,cls:'loose',lab:`${b.pen} left`}):''}</div>`;
 /* the groups I made myself (Arrange myself), cleaned up against my current hand */
 /* a group in play order: a run low to high with each wild in the gap it fills (8, wild, 10); a book with wilds last */
-function fcLine(cs,k){const N=cs.filter(c=>!fcWild(c,k)),W=cs.filter(c=>fcWild(c,k));if(!N.length)return cs.slice();const book=N.every(c=>fcRk(c)===fcRk(N[0]));return fcOrder({t:book?'book':'run',c:N,w:W},k)}
-function fcMine(g,pid){const h=g.h[pid]||[],used={};const gs=(FCARR[pid]||[]).map(gr=>gr.filter(c=>h.includes(c)&&!used[c]&&(used[c]=1))).filter(gr=>gr.length>=3&&fcIsMeld(gr,g.k)).map(gr=>fcLine(gr,g.k));FCARR[pid]=gs;return {groups:gs,loose:fcSort(h.filter(c=>!used[c]),g.k)}}
+function fcLine(cs,k,lead){const N=cs.filter(c=>!fcWild(c,k)),W=cs.filter(c=>fcWild(c,k));if(!N.length)return cs.slice();const book=N.every(c=>fcRk(c)===fcRk(N[0]));if(book)return N.concat(W);
+  const c=N.slice().sort((a,b)=>fcRk(a)-fcRk(b)),w=W.slice(),mid=[];
+  c.forEach((x,i)=>{mid.push(x);if(i<c.length-1)for(let r=fcRk(x)+1;r<fcRk(c[i+1]);r++)mid.push(w.shift())});
+  /* extra wilds: as many on the low end as before (lead), the rest on the high end, spilling over when an end runs out (3 is lowest, King highest) */
+  let lo=fcRk(c[0]),hi=fcRk(c[c.length-1]);const low=[],high=[];let L=Math.min(lead||0,w.length,lo-3);
+  for(let i=0;i<L;i++){low.push(w.shift());lo--}while(w.length&&hi<13){high.push(w.shift());hi++}while(w.length){low.push(w.shift());lo--}return low.concat(mid,high)}
+const fcRkName2=n=>({11:'Jack',12:'Queen',13:'King'})[n]||String(n);
+const fcLead=(gr,k)=>{let n=0;for(const c of gr){if(fcWild(c,k))n++;else break}return gr.some(c=>!fcWild(c,k))?n:0};
+/* what rank a wild counts as at each end of a run (null when that end is full or it isn't a run) */
+function fcEnds(gr,k){const N=gr.filter(c=>!fcWild(c,k));if(!N.length||N.every(c=>fcRk(c)===fcRk(N[0])))return null;const lo=fcRk(N.reduce((a,c)=>fcRk(c)<fcRk(a)?c:a))-fcLead(gr,k),hi=lo+gr.length-1;return {lo:lo>3?lo-1:null,hi:hi<13?hi+1:null}}
+function fcMine(g,pid){const h=g.h[pid]||[],used={};const gs=(FCARR[pid]||[]).map(gr=>gr.filter(c=>h.includes(c)&&!used[c]&&(used[c]=1))).filter(gr=>gr.length>=3&&fcIsMeld(gr,g.k)).map(gr=>fcLine(gr,g.k,fcLead(gr,g.k)));FCARR[pid]=gs;return {groups:gs,loose:fcSort(h.filter(c=>!used[c]),g.k)}}
 /* step-by-step help: Five Crowns */
 function fcHelp(g,V,mine,last,top,r){if(!V||!helpOn(V)||!mine||g.phase!=='play')return '';
   const draw=`Draw: tap the deck, or take the ${esc(fcName(top))} from the discard pile`;
@@ -28356,7 +28366,7 @@ function fcPlayUI(){if(!fcRes()&&S.fcg&&S.fcg.r!==S.hr)S.hr=S.fcg.r;const X=FCX(
     if(help)out+=`<div class="seg fcarr"><button data-a="fcparr" data-v="auto" aria-pressed="${!self}">🪄 Sort into groups</button><button data-a="fcparr" data-v="self" aria-pressed="${self}">✋ Arrange myself</button></div>`;
     let groups,loose,piles=null;if(self){const m=fcMine(g,V.id);groups=m.groups;piles=hoPiles(V.id,m.loose);loose=piles.flat()}else{const b=fcBest(h,k);groups=b.groups;loose=fcSort(b.left,k)}
     if(self)out+=hoBar({piles:true});
-    out+=`<div class="fchand" aria-label="Your cards">${groups.map((gr,i)=>fcGroupHtml(gr,k,{btn:true,sel,got:g.got,cls:'ok',lab:fcIsBook(gr,k)?'Book':'Run',x:self?i:undefined,add:self&&sel.length&&!sel.some(c=>gr.includes(c))&&fcIsMeld(gr.concat(sel),k)?i:undefined})).join('')}${piles?piles.map((pl,i)=>fcGroupHtml(pl,k,{btn:true,sel,got:g.got,cls:'loose',drag:true,pile:i,lab:i===0?(groups.length||piles.length>1?'Your hand':''):`Pile ${i+1}`})).join('')+'<div class="honew">＋ New pile</div>':loose.length?fcGroupHtml(loose,k,{btn:true,sel,got:g.got,cls:'loose',lab:groups.length?'Not in a group':''}):''}</div>`;
+    out+=`<div class="fchand" aria-label="Your cards">${groups.map((gr,i)=>fcGroupHtml(gr,k,{btn:true,sel,got:g.got,cls:'ok',lab:fcIsBook(gr,k)?'Book':'Run',x:self?i:undefined,add:self&&sel.length&&!sel.some(c=>gr.includes(c))&&fcIsMeld(gr.concat(sel),k)?i:undefined,ends:self&&sel.length&&sel.every(c=>fcWild(c,k))&&!sel.some(c=>gr.includes(c))?fcEnds(gr,k):null})).join('')}${piles?piles.map((pl,i)=>fcGroupHtml(pl,k,{btn:true,sel,got:g.got,cls:'loose',drag:true,pile:i,lab:i===0?(groups.length||piles.length>1?'Your hand':''):`Pile ${i+1}`})).join('')+'<div class="honew">＋ New pile</div>':loose.length?fcGroupHtml(loose,k,{btn:true,sel,got:g.got,cls:'loose',lab:groups.length?'Not in a group':''}):''}</div>`;
     /* what can I do right now? */
     const btns=[];let tip='';
     if(mine&&g.drew){
@@ -28390,7 +28400,15 @@ function fcAct(a,b,k){const g=fcG();if(!g)return;
   const V=fcViewer();if(!V)return;
   if(a==='fcpcard'){const c=b.dataset.c,self=!FCX().help||FCX().arr==='self';if(FCSEL.includes(c))FCSEL=FCSEL.filter(x=>x!==c);else FCSEL=self?FCSEL.concat(c):[c];return}
   if(a==='fcpgroup'){if(FCSEL.length>=3&&fcIsMeld(FCSEL,g.k)){const gs=(FCARR[V.id]||[]).map(gr=>gr.filter(c=>!FCSEL.includes(c)));FCARR[V.id]=gs.concat([fcLine(FCSEL,g.k)]);FCSEL=[];vibe(10)}return}
-  if(a==='fcpadd'){const gs=FCARR[V.id]||[],gr=gs[+b.dataset.i],add=FCSEL.filter(c=>gr&&!gr.includes(c));if(gr&&add.length&&fcIsMeld(gr.concat(add),g.k)){gs.forEach((x,j)=>{if(j!==+b.dataset.i)gs[j]=x.filter(c=>!add.includes(c))});gs[+b.dataset.i]=fcLine(gr.concat(add),g.k);FCSEL=[];vibe(10)}return}
+  if(a==='fcpadd'){const gs=FCARR[V.id]||[],i=+b.dataset.i,gr=gs[i],add=FCSEL.filter(c=>gr&&!gr.includes(c)),K=g.k;if(!gr||!add.length||!fcIsMeld(gr.concat(add),K))return;
+    gs.forEach((x,j)=>{if(j!==i)gs[j]=x.filter(c=>!add.includes(c))});
+    let lead=fcLead(gr,K),keep=gr.slice();const E=fcEnds(gr,K);
+    if(E&&add.some(c=>!fcWild(c,K))){/* a real card that a wild was standing in for takes its place; the wild goes back to your hand */
+      const lo=Math.min(...gr.filter(c=>!fcWild(c,K)).map(fcRk))-lead;
+      add.filter(c=>!fcWild(c,K)).forEach(n=>{const pos=fcRk(n)-lo,w=keep[pos];if(pos>=0&&w&&fcWild(w,K)&&keep.indexOf(w)===pos){const t=keep.filter(c=>c!==w);if(t.length+add.length>=3){keep=t;if(pos<lead)lead--;FCFREED=w}}})}
+    if(E){/* a real card below the low-end wilds turns them into middle wilds */const oN=gr.filter(c=>!fcWild(c,K)).map(fcRk),nN=keep.concat(add).filter(c=>!fcWild(c,K)).map(fcRk);if(oN.length&&nN.length){const oLo=Math.min(...oN),nLo=Math.min(...nN);if(nLo<oLo)lead=Math.max(0,Math.min(lead,nLo-(oLo-lead)))}}
+    if(b.dataset.end==='lo')lead+=add.filter(c=>fcWild(c,K)).length;
+    gs[i]=fcLine(keep.concat(add),K,lead);FCSEL=[];vibe(10);return}
   if(a==='fcpungroup'){const gs=FCARR[V.id]||[];gs.splice(+b.dataset.i,1);return}
   if(g.turn!==V.id){toast(`It’s ${nmid(g.turn)}’s turn.`);return}
   if(a==='fcpundo'){FCSEL=[];if(lkq('fcBack',V.id))vibe(10);else toast('Too late to go back.');return}
