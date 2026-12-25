@@ -1333,6 +1333,7 @@ body:has(.hthand) .hthand .htc.ok{touch-action:none}
 .fchand .htc{--cw:50px;transition:transform .12s}
 .fchand .htc[aria-pressed="true"]{transform:translateY(-10px);box-shadow:0 0 0 2.5px var(--accent),0 4px 10px rgba(0,0,0,.25)}
 .fchand .htc.new{box-shadow:0 0 0 2.5px #3b82f6,0 0 14px 4px rgba(59,130,246,.65)}.fchand .htc.new.sel{box-shadow:0 0 0 3px var(--accent),0 0 14px 5px rgba(59,130,246,.65)}
+.pzgwrap{display:grid;gap:4px;justify-items:center}.pzends .fcgadd{margin-top:0}
 .fcgends{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 .fcgadd{margin-top:4px;font-size:13px;padding:4px 10px;animation:pop .25s ease-out}
 .fcgrp:has(.fcgadd){border-color:#3b82f6;box-shadow:0 0 0 2px rgba(59,130,246,.35)}
@@ -27510,7 +27511,7 @@ hpTake:pid=>{const g=hpG();return !!g&&cgUx(g,pid,HPUX,()=>hpTake(g,pid))},
   hpBack:pid=>{const g=hpG();return !!g&&cgUxBack(g,pid,HPUX)},
   pzDraw:(pid,f)=>{const g=pzG();return !!g&&cgUx(g,pid,PZUX,()=>pzDraw(g,pid,f))},
   pzLay:(pid,gs)=>{const g=pzG();return !!g&&cgUx(g,pid,PZUX,()=>pzLay(g,pid,gs))},
-  pzHit:(pid,c,o,i)=>{const g=pzG();return !!g&&cgUx(g,pid,PZUX,()=>pzHit(g,pid,c,o,i))},
+  pzHit:(pid,c,o,i,end)=>{const g=pzG();return !!g&&cgUx(g,pid,PZUX,()=>pzHit(g,pid,c,o,i,end))},
   pzDisc:(pid,c,t)=>{const g=pzG();return !!g&&cgUx(g,pid,PZUX,()=>pzDiscard(g,pid,c,t))},
   pzPass:(pid,t)=>{const g=pzG();return !!g&&cgUx(g,pid,PZUX,()=>pzPass(g,pid,t))},
   pzTakeSkip:pid=>{const g=pzG();return !!g&&cgUx(g,pid,PZUX,()=>pzTakeSkip(g,pid))},
@@ -28468,7 +28469,7 @@ function pzShow(gr){return gr.t==='run'?pzRunOrder(gr):gr.t==='set'?gr.c.filter(
 /* can card c be added to a laid-down group? */
 function pzHitOk(gr,c){if(pzS(c))return false;if(pzW(c))return gr.t!=='run'||gr.c.length<12;
   if(gr.t==='set')return pzV(c)===gr.v;if(gr.t==='col')return pzC(c)===gr.col;const hi=gr.lo+gr.c.length-1;return pzV(c)===gr.lo-1||pzV(c)===hi+1}
-function pzHitAdd(gr,c){if(gr.t==='run'){const hi=gr.lo+gr.c.length-1;if(pzW(c)){if(hi>=12)gr.lo--}else if(pzV(c)===gr.lo-1)gr.lo--}gr.c.push(c)}
+function pzHitAdd(gr,c,end){if(gr.t==='run'){const hi=gr.lo+gr.c.length-1;if(pzW(c)){if(hi>=12||end==='lo'&&gr.lo>1)gr.lo--}else if(pzV(c)===gr.lo-1)gr.lo--}gr.c.push(c)}
 /* find a way to make the phase from a hand. extra = pretend Wilds (for measuring how close a hand is). returns [groups] or null */
 function pzSolve(hand,spec,extra=0){const W0=hand.filter(pzW),N0=hand.filter(c=>!pzW(c)&&!pzS(c));let best=null;
   const order=spec.map((s,i)=>i).sort((a,b)=>spec[b][1]-spec[a][1]);
@@ -28502,8 +28503,8 @@ function pzLay(g,pid,groups){if(!g||g.phase!=='play'||g.turn!==pid||!g.drew||g.m
   const out=[];for(let i=0;i<spec.length;i++){const gr=pzFit(spec[i][0],spec[i][1],groups[i]);if(!gr)return false;out.push(gr)}
   g.h[pid]=h.filter(c=>!all.includes(c));g.lay[pid]=out;g.made[pid]=1;g.n++;pst('pzmade',pid);g.msg=`${nmid(pid)} laid down ${ptLab(g.on[pid])}!`;gLog(g,`${nmid(pid)} made ${ptLab(g.on[pid])}`,'✅');gAnn(g,`${nmid(pid)} made ${ptLab(g.on[pid])}!`,ptDesc(g.on[pid])||'','✅');gFx(g,pid,'star');
   if(!g.h[pid].length)pzEnd(g,pid);return true}
-function pzHit(g,pid,c,owner,i){if(!g||g.phase!=='play'||g.turn!==pid||!g.drew||!g.made[pid]||g.ask)return false;const h=g.h[pid],gr=((g.lay[owner]||[])[i]);if(!gr||!h.includes(c)||!pzHitOk(gr,c))return false;
-  pzHitAdd(gr,c);g.h[pid]=h.filter(x=>x!==c);g.n++;pst('pzhit',pid);g.msg=`${nmid(pid)} added the ${pzName(c)}${owner===pid?'':` to ${nmid(owner)}’s cards`}.`;
+function pzHit(g,pid,c,owner,i,end){if(!g||g.phase!=='play'||g.turn!==pid||!g.drew||!g.made[pid]||g.ask)return false;const h=g.h[pid],gr=((g.lay[owner]||[])[i]);if(!gr||!h.includes(c)||!pzHitOk(gr,c))return false;
+  pzHitAdd(gr,c,end);g.h[pid]=h.filter(x=>x!==c);g.n++;pst('pzhit',pid);g.msg=`${nmid(pid)} added the ${pzName(c)}${owner===pid?'':` to ${nmid(owner)}’s cards`}.`;
   if(!g.h[pid].length){g.msg+=' That was their last card!';pzEnd(g,pid)}return true}
 /* who can be skipped right now */
 /* who can be skipped: house rules can allow skipping someone twice in a row, or only ever the next player */
@@ -28591,7 +28592,7 @@ function pzPlayUI(){if(!pzRes()&&S.pzg&&S.pzg.r!==S.hr)S.hr=S.pzg.r;const X=PTX(
   /* everything laid down, as hit targets */
   const hitSel=mine&&g.drew&&g.made[V.id]&&PZSEL.length===1&&!pzS(PZSEL[0])?PZSEL[0]:null;
   const laid=g.ps.filter(id=>(g.lay[id]||[]).length);
-  if(laid.length)out+=`<div class="panel pzlaid" data-pzall="1"><div class="hpsh"><b class="rlab">On the table</b><button class="btn sm hpview" data-a="pzpview" aria-label="See everything on the table">🔍 See all</button></div>${laid.map(id=>`<div class="pzrow"><small>${esc(nmid(id))} · ${ptLab(g.on[id])}</small><div class="fclay">${g.lay[id].map((gr,i)=>{const ok=hitSel&&pzHitOk(gr,hitSel);/* a faded copy of your card shows where it would land (Dec 15) */let cs=pzShow(gr);if(ok){try{const t=JSON.parse(JSON.stringify(gr));pzHitAdd(t,hitSel);cs=pzShow(t)}catch(e){}}return pzGrpHtml(cs,{mini:true,ghost:ok?hitSel:null,cls:'ok'+(ok?' pzgo':''),attr:ok?` data-a="pzphit" data-k="${id}" data-i="${i}" role="button" tabindex="0" aria-label="Add the ${esc(pzName(hitSel))} here"`:''})}).join('')}</div></div>`).join('')}${hitSel&&!laid.some(id=>g.lay[id].some(gr=>pzHitOk(gr,hitSel)))?'<p class="hint" style="margin:4px 0 0">That card doesn’t fit anywhere.</p>':hitSel?'<p class="hint" style="margin:4px 0 0">Tap a glowing group to add your card.</p>':''}</div>`;
+  if(laid.length)out+=`<div class="panel pzlaid" data-pzall="1"><div class="hpsh"><b class="rlab">On the table</b><button class="btn sm hpview" data-a="pzpview" aria-label="See everything on the table">🔍 See all</button></div>${laid.map(id=>`<div class="pzrow"><small>${esc(nmid(id))} · ${ptLab(g.on[id])}</small><div class="fclay">${g.lay[id].map((gr,i)=>{const ok=hitSel&&pzHitOk(gr,hitSel);/* a faded copy of your card shows where it would land (Dec 15) */let cs=pzShow(gr);if(ok){try{const t=JSON.parse(JSON.stringify(gr));pzHitAdd(t,hitSel);cs=pzShow(t)}catch(e){}}const hi=gr.lo+gr.c.length-1,two=ok&&pzW(hitSel)&&gr.t==='run'&&gr.lo>1&&hi<12;return (two?'<div class="pzgwrap">':'')+pzGrpHtml(cs,{mini:true,ghost:ok?hitSel:null,cls:'ok'+(ok?' pzgo':''),attr:ok?` data-a="pzphit" data-k="${id}" data-i="${i}" role="button" tabindex="0" aria-label="Add the ${esc(pzName(hitSel))} here"`:''})+(two?`<div class="fcgends pzends"><button class="btn sm primary fcgadd" data-a="pzphit" data-k="${id}" data-i="${i}" data-end="lo">◀ as a ${gr.lo-1}</button><button class="btn sm primary fcgadd" data-a="pzphit" data-k="${id}" data-i="${i}" data-end="hi">as a ${hi+1} ▶</button></div></div>`:'')}).join('')}</div></div>`).join('')}${hitSel&&!laid.some(id=>g.lay[id].some(gr=>pzHitOk(gr,hitSel)))?'<p class="hint" style="margin:4px 0 0">That card doesn’t fit anywhere.</p>':hitSel?'<p class="hint" style="margin:4px 0 0">Tap a glowing group to add your card.</p>':''}</div>`;
   if(PZMV&&laid.length){const V0=pzViewer(),ord=laid.slice().sort((a,b)=>(b===(V0&&V0.id))-(a===(V0&&V0.id)));
     out+=`<div class="sheet-bg"><div class="sheet hpmv" role="dialog" aria-modal="true" aria-labelledby="pzmv-h"><h2 id="pzmv-h">On the table</h2><div class="hpmvl">${ord.map(id=>{const q=P.find(x=>x.id===id);return `<div class="hpmvr" style="${pc(q.color)};border-left:4px solid var(--pc)"><div class="hpmvt"><b>${esc(nm(q))}${V0&&V0.id===id?' (you)':''}</b><small>${ptLab(g.on[id])} · ${esc(ptDesc(g.on[id]))}</small></div>${g.lay[id].map(gr=>`<div class="hpmvc">${pzShow(gr).map(c=>pzCardEl(c)).join('')}</div>`).join('')}</div>`}).join('')}</div>
       <div class="sheet-btns"><button class="btn primary" data-a="pzpviewx">Close</button></div></div></div>`}
@@ -28648,7 +28649,7 @@ function pzAct(a,b,k){const g=pzG();if(!g)return;
   if(!g.drew){toast('Draw a card first.');return}
   if(a==='pzplay'){const spec=pzSpec(g.on[V.id]),h=g.h[V.id];let groups;if(!PTX().help||PTX().arr==='self')groups=(PZSTAGE[V.id]||[]).slice(0,spec.length);else{const s=pzSolve(h,spec);groups=s&&s.map(x=>x.c)}
     if(!groups||groups.length!==spec.length||groups.some(x=>!x)){toast('Your phase isn’t complete yet.');return}PZSEL=[];if(lkq('pzLay',V.id,groups)){PZSTAGE[V.id]=[];vibe([20,40,20])}else toast('That doesn’t make your phase.');return}
-  if(a==='pzphit'){const c=PZSEL[0];if(!c)return;PZSEL=[];if(lkq('pzHit',V.id,c,k,+b.dataset.i))vibe(12);return}
+  if(a==='pzphit'){const c=PZSEL[0];if(!c)return;PZSEL=[];if(lkq('pzHit',V.id,c,k,+b.dataset.i,b.dataset.end||''))vibe(12);return}
   if(a==='pzpallhits'){/* one at a time through the host queue, so each is checked */const h=g.h[V.id].slice();let n=0;
     const sim=JSON.parse(JSON.stringify(g.lay));for(const c of h){let done=false;for(const o of g.ps){const gs=sim[o]||[];for(let i=0;i<gs.length&&!done;i++)if(pzHitOk(gs[i],c)){pzHitAdd(gs[i],c);lkq('pzHit',V.id,c,o,i);done=true;n++}if(done)break}}if(n)vibe(15);return}
   if(a==='pzpdisc'){const c=b.dataset.c;if(pzS(c)){const opp=pzSkipOk(g,V.id);if(opp.length>1){PZPEND=c;PZSEL=[];return}PZSEL=[];if(lkq('pzDisc',V.id,c,opp[0]||null)){vibe(15);if(!S.lk&&pzHumans().length>1)PZVIEW=null}return}
