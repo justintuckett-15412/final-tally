@@ -22,5 +22,7 @@ const {chromium,W,ok,done,BASE}=require('./link.js');
   await page.click('[data-a="rgfcard"]');await W(400);
   const s2=await page.evaluate(id=>{const g=rgG();return {n:(g.h[id]||[]).length,played:g.t.some(x=>x.p===id)||Object.values(g.won||{}).some(v=>v>0)||g.phase==='done'}},me);
   ok('second tap plays the card',s2.n===0&&s2.played,s2);
+  const s3=await page.evaluate(()=>({q:!!document.querySelector('.hthand .rgback'),n:document.querySelectorAll('.hthand .rgback').length}));
+  ok('after playing it, the ? card is gone from your hand',!s3.q,s3);
   ok('no page errors',!errs.length,errs);
   await done(browser)})();
